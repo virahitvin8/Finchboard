@@ -1,10 +1,11 @@
-import ExcelJS from 'exceljs';
+import {readSheets} from './sheet-reader.mjs';
 import mammoth from 'mammoth';
 import JSZip from 'jszip';
 import { XMLParser } from 'fast-xml-parser';
 import { PDFParse } from 'pdf-parse';
 
-const MAX_ROWS = 2000, MAX_COLS = 50;
+const MAX_CELLS = 5_000_000, MAX_COLS = 256;
+function checkSize(rows,cols){if(cols>MAX_COLS||rows*Math.max(1,cols)>MAX_CELLS)throw Error('Dataset exceeds 5 million cells or 256 columns. Split it into smaller tables.');}
 function scalar(v) {
   if (v == null) return null;
   if (v instanceof Date) return v.toISOString().slice(0, 10);
@@ -23,7 +24,7 @@ function csvRows(text) {
     else if ((c === '\n' || c === '\r') && !quoted) {
       if (c === '\r' && text[i + 1] === '\n') i++;
       row.push(cell); rows.push(row); row = []; cell = '';
-      if (rows.length >= MAX_ROWS + 1) break;
+      checkSize(rows.length, row.length || rows[0]?.length || 1);
     } else cell += c;
   }
   if (cell || row.length) { row.push(cell); rows.push(row); }
@@ -35,27 +36,22 @@ function numeric(v) {
   return null;
 }
 export function table(name, rows) {
-  rows = rows.slice(0, MAX_ROWS + 1).map(r => r.slice(0, MAX_COLS).map(scalar));
+  checkSize(rows.length,rows.reduce((max,r)=>Math.max(max,r.length),0));
+  rows = rows.map(r => r.map(scalar));
   const headers = (rows.shift() || []).map((v, i) => String(v ?? '').trim() || `Column ${i + 1}`);
   const body = rows.filter(r => r.some(v => v != null && v !== ''));
   const metrics = headers.flatMap((label, i) => {
     const values = body.map(r => numeric(r[i])).filter(v => v != null);
     if (!values.length || values.length < body.length * 0.6) return [];
-    return [{ column: i, label, count: values.length, sum: values.reduce((a, b) => a + b, 0), min: Math.min(...values), max: Math.max(...values) }];
+    return [{ column: i, label, count: values.length, sum: values.reduce((a, b) => a + b, 0), min: values.reduce((a,b)=>Math.min(a,b),Infinity), max: values.reduce((a,b)=>Math.max(a,b),-Infinity) }];
   });
   return { name, headers, rows: body, metrics };
 }
 export async function extract(buffer, ext) {
   if (ext === '.csv') return { tables: [table('CSV', csvRows(buffer.toString('utf8')))], sections: [], warnings: [] };
   if (ext === '.xlsx') {
-    const wb = new ExcelJS.Workbook(); await wb.xlsx.load(buffer);
-    const tables = [];
-    wb.eachSheet(ws => {
-      const rows = [];
-      ws.eachRow({ includeEmpty: false }, row => { if (rows.length < MAX_ROWS + 1) rows.push(row.values.slice(1, MAX_COLS + 1).map(scalar)); });
-      if (rows.length) tables.push(table(ws.name, rows));
-    });
-    return { tables, sections: [], warnings: ['First nonempty row is treated as headers. Formula cells use saved results. Tables are limited to 2,000 data rows and 50 columns.'] };
+    const tables=readSheets(buffer);
+    return { tables, sections: [], warnings: ['First nonempty row is treated as headers. Formula cells use saved results.'] };
   }
   if (ext === '.docx') {
     const result = await mammoth.extractRawText({ buffer });

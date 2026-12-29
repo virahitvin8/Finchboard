@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Component map · Finchboard</title><link rel="icon" href="./brand-mark.svg"><link rel="stylesheet" href="./studio.css"></head>
+<body><main class="component-map">
+  <a href="./index.html">← Data workspace</a>
+  <div class="board-heading"><div><p class="eyebrow">FINCHBOARD</p><h1>Component map</h1><p class="subtitle">One component per job, with alternatives kept outside the application.</p></div></div>
+  <section class="panel"><h2>Import and analysis</h2>
+    <p><strong>Selected</strong> <a href="https://git.sheetjs.com/SheetJS/sheetjs">SheetJS</a> reads workbooks. A streaming CSV reader handles delimited files. <a href="https://github.com/mwilliamson/mammoth.js">Mammoth</a>, <a href="https://github.com/mozilla/pdf.js">PDF.js</a> and <a href="https://github.com/Stuk/jszip">JSZip</a> extract document content. PDF table detection is approximate.</p>
+    <p><strong>Selected</strong> <a href="https://github.com/chartjs/Chart.js">Chart.js</a> renders charts. Browser workers and IndexedDB handle processing and storage. <a href="https://github.com/huggingface/transformers.js">Transformers.js</a> runs optional local semantic suggestions using <a href="https://huggingface.co/Xenova/all-MiniLM-L6-v2">MiniLM</a>.</p>
+    <p><strong>Evaluated</strong> <a href="https://github.com/docling-project/docling">Docling</a> and <a href="https://github.com/Unstructured-IO/unstructured">Unstructured</a> suit heavier document pipelines. They would require a separate processing service for this deployment.</p>
+  </section>
+  <section class="panel"><h2>Dashboard platforms</h2>
+    <p><a href="https://github.com/Kanaries/pygwalker">PyGWalker</a> supports visual exploration in Python. <a href="https://github.com/evidence-dev/evidence">Evidence</a> uses SQL and Markdown. <a href="https://github.com/streamlit/streamlit">Streamlit</a> and <a href="https://github.com/plotly/dash">Dash</a> build Python data apps.</p>
+    <p><a href="https://github.com/metabase/metabase">Metabase</a> and <a href="https://github.com/apache/superset">Superset</a> are self-hosted BI platforms. <a href="https://github.com/lightdash/lightdash">Lightdash</a> centers on a semantic layer. <a href="https://github.com/grafana/grafana">Grafana</a> focuses on live monitoring. <a href="https://github.com/tremorlabs/tremor">Tremor</a> provides React components.</p>
+    <p><strong>Decision</strong> Keep the existing browser app for public, private-by-device workspaces. These platforms remain options for managed data sources or a server deployment.</p>
+  </section>
+  <section class="panel"><h2>Finance and accounting</h2>
+    <p><a href="https://github.com/frappe/erpnext">ERPNext</a> and <a href="https://github.com/akaunting/akaunting">Akaunting</a> provide accounting workflows. Finchboard visualizes uploaded figures and does not post ledgers or calculate statutory accounts.</p>
+    <p><a href="https://github.com/Ra638/Excel_Dashboards-">Excel Dashboards</a> provides workbook examples. The supplied <a href="https://github.com/j-kavindu/small-business-accounting-dashboard">accounting dashboard reference</a> could not be verified. Templates are design references and are not runtime dependencies.</p>
+  </section>
+  <section class="panel"><h2>Additional references</h2>
+    <p><a href="https://github.com/DashboardBuilder/open-source-dashboard">Open Source Dashboard</a> is a PHP dashboard framework. <a href="https://github.com/duckdb/duckdb-wasm">DuckDB-Wasm</a> is a candidate for larger SQL workloads. Neither is included in this build.</p>
+    <p>Public hosting serves the app continuously subject to provider uptime. Processing and folder watching require an open browser tab. Shared workspaces and unattended jobs need a separately hosted service.</p>
+  </section>
+</main></body></html>

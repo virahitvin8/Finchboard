@@ -1,5 +1,11 @@
 # Finchboard
 
+**Open the public workspace** [Finchboard Studio](https://virahitvin8.github.io/Finchboard/)
+
+Finchboard turns uploaded spreadsheets and extracted document tables into an adaptive workspace. It detects column roles, builds filtered charts and summaries, and lets you edit workspace rows. Marketing, farming and research examples are included alongside the Shark Tank archive. Uploads and edits stay in the current browser. Export CSV to keep a separate copy.
+
+Optional Local AI uses an open model downloaded on first use. No paid inference API or account is required. See [Universal workspace](docs/UNIVERSAL-WORKSPACE.md) for component choices, limits, privacy and hosting behavior.
+
 ## Finchboard Studio
 
 The illustrated Studio is available in two modes. The online build runs entirely in the browser, with files indexed in that browser's IndexedDB. Each visitor has an independent workspace. No uploaded documents are sent to a server.
@@ -13,7 +19,7 @@ The static output is in `dist/`. The GitHub Pages workflow builds, tests and pub
 
 The default board opens the bundled Shark Tank India Seasons 1–5 archive snapshot, with 789 reported pitches. Season, category and investor selections update the board. Record details link to the archive and include a local, dated follow-up tracker. The independent archive is unaudited and may contain errors. Current valuations and profits are not inferred from pitch figures. The separate illustrative demo is fictional.
 
-The market garden and shark badges are original illustrations. Companion characters use [React Kawaii](https://github.com/elizabetdev/react-kawaii) under MIT. SVGs animate in the interface and can be saved as PNG. PNG and JPG versions are included in `public/companions/`. Motion respects reduced-motion preferences. The symbolic shark badges do not represent photographic likenesses.
+The market garden and archive badges are original illustrations. Motion respects reduced-motion preferences. The symbolic shark badges do not represent photographic likenesses.
 
 A local document dashboard for turning spreadsheets and office documents into interactive views. The server runs on Windows, macOS and Linux with Node.js 22 or newer.
 
@@ -59,7 +65,7 @@ The synthetic `examples/sample-sales.csv` provides a small general-purpose test 
 | PDF | Extracted text preview for text-based PDFs. |
 | PPTX | Text from slides in file-number order. |
 
-Tables are limited to 2,000 data rows and 50 columns. Preview tables show 200 rows and charts show up to 50 groups. Text previews are capped at 100,000 characters per section. Scanned PDFs need OCR before import. Legacy DOC, XLS and PPT formats, embedded images, layout reconstruction and automatic interpretation of prose as quantitative data are not supported. Convert legacy files to modern formats first. Uploads are snapshots. Folder watching provides live reindexing for files edited outside Finchboard.
+The browser limits individual tables to 5 million cells, 256 columns and 1,048,576 rows. Available device memory and storage also apply. Document text previews are capped and PDFs may require OCR. DOCX and PPTX tables are extracted and PDF table detection is approximate. Layout reconstruction and automatic interpretation of prose as quantitative data are not supported. Convert legacy DOC, XLS and PPT files to modern formats first. Uploads are snapshots. Folder watching provides live reindexing while the browser tab is open.
 
 ## Data and privacy
 

@@ -18,31 +18,26 @@
   </a>
   <nav aria-label="Workspace navigation">
     <span class="nav-label">WORKSPACE</span>
-    <a class="nav-link active" href="#overview"><span class="nav-icon">◈</span> Intelligence board</a>
+    <a class="nav-link active" href="#overview"><span class="nav-icon">◈</span> Data workspace</a>
     <a class="nav-link" href="#library"><span class="nav-icon">▤</span> File library</a>
-    <a class="nav-link" href="#dealFloor"><span class="nav-icon">◫</span> Deal floor</a>
+    <a class="nav-link" href="#dealFloor"><span class="nav-icon">◫</span> Shark Tank archive</a>
     <a class="nav-link" href="#widgetArea"><span class="nav-icon">▦</span> Custom widgets</a>
+    <a class="nav-link" href="./components.html"><span class="nav-icon">▤</span> Component map</a>
   </nav>
-  <section class="companion" aria-label="Companion studio">
-    <span class="companion-label">COMPANION STUDIO</span>
-    <div class="companion-stage"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><img id="companionImage" src="./companions/cat-happy.svg" alt="Kumo the cat"></div>
-    <strong id="companionName">Kumo · Cat</strong>
-    <div class="companion-controls">
-      <select id="companionType" aria-label="Choose companion">
-        <option value="cat">Cat</option><option value="planet">Planet</option><option value="ghost">Ghost</option><option value="cyborg">Cyborg</option><option value="astronaut">Astronaut</option>
-      </select>
-      <button id="companionMood" class="mood-button" title="Change companion mood" aria-label="Change companion mood">✦</button>
-    </div>
-    <a id="companionDownload" class="companion-download" href="./companions/cat-happy.png" download>Save PNG ↓</a>
-  </section>
 </aside>
 <div class="shell">
   <header class="topbar">
-    <div class="crumb">Workspace <span>/</span> <strong>Intelligence board</strong></div>
+    <div class="crumb">Workspace <span>/</span> <strong>Data workspace</strong></div>
     <div class="top-actions"><div class="live" id="live" role="status">Connecting</div><label class="upload" for="files" tabindex="0" role="button">＋ Add files</label>
       <input id="files" type="file" multiple accept=".xlsx,.csv,.docx,.pdf,.pptx" hidden></div>
   </header>
   <main>
+    <section id="universal" class="universal" hidden>
+      <div class="board-heading"><div><p class="eyebrow">DATA WORKSPACE</p><h1>Explore your data</h1><p class="subtitle">Import a file, inspect its structure and build a live view.</p></div><div class="heading-art"><img src="./market-garden.svg" alt="Finch market garden"></div></div>
+      <div class="board-toolbar workspace-toolbar"><label>Workspace dataset<select id="workspaceSource" aria-label="Workspace dataset"></select></label><label id="universalSheetLabel">Sheet<select id="universalSheet"></select></label><button id="copyDataset" class="secondary" hidden>Make editable copy</button></div>
+      <div class="workspace-drop" id="workspaceDrop"><strong>Drop files to explore</strong><span>CSV, XLSX, DOCX, PDF or PPTX · processed on this device</span></div>
+      <div id="universalBody"></div>
+    </section>
     <section id="overview" class="board">
       <div class="board-heading">
         <div><p class="eyebrow"><span class="spark">✦</span> ANALYSIS WORKSPACE</p><h1>Intelligence board</h1>
@@ -86,7 +81,7 @@
     <section id="library" class="lower-section">
       <div class="section-head"><div><p class="eyebrow">WORKSPACE FILES</p><h2>File library</h2></div>
         <select id="document" aria-label="Select document"><option value="">Select a document</option></select></div>
-      <div id="drop" class="drop">Drop XLSX, CSV, DOCX, PDF or PPTX files here <span>25 MB per file</span></div>
+      <div id="drop" class="drop">Drop XLSX, CSV, DOCX, PDF or PPTX files here <span>Available device storage applies</span></div>
       <div class="library-actions"><button class="secondary" id="sample">Load sample file</button><button class="secondary" id="watchFolder" hidden>Watch folder</button></div>
       <div class="summary" id="summary" aria-label="Workspace statistics"></div>
       <div id="documentInfo" class="info">Add a document to inspect its contents.</div>

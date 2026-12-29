@@ -6,13 +6,12 @@
   "license": "MIT",
   "scripts": {
     "start": "node server.mjs",
-    "build:companions": "node scripts/build-companions.mjs",
     "build:web": "node scripts/build-web.mjs",
     "test": "node --test"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.4.0",
     "chart.js": "^4.4.0",
-    "exceljs": "^4.4.0",
     "express": "^5.0.0",
     "fast-xml-parser": "^5.0.0",
     "jszip": "^3.10.1",
@@ -20,12 +19,9 @@
     "multer": "^2.0.0",
     "pdf-parse": "^2.4.0",
     "pdfjs-dist": "5.4.296",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-kawaii": "^1.6.0"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2",
-    "sharp": "^0.35.6"
+    "esbuild": "^0.28.2"
   }
 }

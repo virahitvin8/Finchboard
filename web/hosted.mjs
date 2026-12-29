@@ -1,14 +1,24 @@
-import ExcelJS from 'exceljs/dist/exceljs.min.js';
 import mammoth from 'mammoth/mammoth.browser.js';
 import JSZip from 'jszip';
 import { XMLParser } from 'fast-xml-parser';
 import * as pdfjs from 'pdfjs-dist/build/pdf.mjs';
+import {htmlTables,slideTables,pdfTable} from '../public/document-tables.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
 const events = new EventTarget();
+const localResponse=(value,status=200)=>({ok:status>=200&&status<300,status,json:async()=>value});
+const channel=typeof BroadcastChannel==='function'?new BroadcastChannel('finchboard-updates'):null;
+if(channel)channel.onmessage=()=>events.dispatchEvent(new Event('update'));
 const database = new Promise((resolve,reject)=>{
-  const request=indexedDB.open('finchboard-studio',1);
-  request.onupgradeneeded=()=>request.result.createObjectStore('documents',{keyPath:'id'});
+  const request=indexedDB.open('finchboard-studio',2);
+  request.onupgradeneeded=()=>{
+    const db=request.result,tx=request.transaction;
+    if(!db.objectStoreNames.contains('documents'))db.createObjectStore('documents',{keyPath:'id'});
+    if(!db.objectStoreNames.contains('catalog')){
+      const catalog=db.createObjectStore('catalog',{keyPath:'id'}),cursor=tx.objectStore('documents').openCursor();
+      cursor.onsuccess=()=>{const c=cursor.result;if(c){catalog.put(summary(c.value));c.continue();}};
+    }
+  };
   request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);
 });
 async function transaction(mode, action) {
@@ -19,41 +29,13 @@ async function transaction(mode, action) {
     tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
 }
-const all=()=>transaction('readonly',s=>s.getAll());
-const put=record=>transaction('readwrite',s=>s.put(record));
-const remove=id=>transaction('readwrite',s=>s.delete(id));
-const notify=()=>events.dispatchEvent(new Event('update'));
-function scalar(v) {
-  if(v==null)return null;
-  if(v instanceof Date)return v.toISOString().slice(0,10);
-  if(typeof v==='object')return v.result ?? v.text ?? v.richText?.map(x=>x.text).join('') ?? null;
-  return v;
-}
-function table(name,rows) {
-  rows=rows.slice(0,2001).map(r=>r.slice(0,50).map(scalar));
-  const headers=(rows.shift()||[]).map((v,i)=>String(v??'').trim()||'Column '+(i+1));
-  const body=rows.filter(r=>r.some(v=>v!=null&&v!==''));
-  const metrics=headers.flatMap((label,column)=>{
-    const values=body.map(r=>r[column]).filter(v=>typeof v==='number'&&Number.isFinite(v)||typeof v==='string'&&/^-?\d+(\.\d+)?$/.test(v.trim())).map(Number);
-    if(!values.length||values.length<body.length*.6)return [];
-    return [{label,column,count:values.length,sum:values.reduce((a,b)=>a+b,0),min:Math.min(...values),max:Math.max(...values)}];
-  });
-  return {name,headers,rows:body,metrics};
-}
-function csv(text) {
-  const rows=[];let row=[],cell='',quoted=false;
-  text=text.replace(/^\uFEFF/,'');
-  for(let i=0;i<text.length;i++){
-    const c=text[i];
-    if(c==='"'){if(quoted&&text[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}
-    else if(c===','&&!quoted){row.push(cell);cell='';}
-    else if((c==='\n'||c==='\r')&&!quoted){
-      if(c==='\r'&&text[i+1]==='\n')i++;
-      row.push(cell);rows.push(row);row=[];cell='';if(rows.length>=2001)break;
-    }else cell+=c;
-  }
-  if(cell||row.length){row.push(cell);rows.push(row);}return rows;
-}
+function summary(d){return {...d,sections:[],sectionCount:d.sections?.length||0,tables:(d.tables||[]).map(t=>({name:t.name,headers:t.headers,metrics:t.metrics,rows:[],rowCount:t.rows.length})),catalogOnly:true};}
+async function catalog(action){const db=await database;return new Promise((resolve,reject)=>{const tx=db.transaction(['documents','catalog'],'readwrite');let result;action(tx.objectStore('documents'),tx.objectStore('catalog'),v=>result=v);tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+const all=async()=>{const db=await database;return new Promise((resolve,reject)=>{const tx=db.transaction('catalog'),r=tx.objectStore('catalog').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});};
+const get=id=>transaction('readonly',s=>s.get(id));
+const put=record=>catalog((d,c)=>{d.put(record);c.put(summary(record));});
+const remove=id=>catalog((d,c)=>{d.delete(id);c.delete(id);});
+const notify=()=>{events.dispatchEvent(new Event('update'));channel?.postMessage('update');};
 function slideTexts(node) {
   if(Array.isArray(node))return node.flatMap(slideTexts);
   if(!node||typeof node!=='object')return [];
@@ -61,36 +43,39 @@ function slideTexts(node) {
   return Object.values(node).flatMap(slideTexts);
 }
 async function extract(file,ext) {
+  if(ext==='.csv'||ext==='.xlsx')return await new Promise((resolve,reject)=>{
+    const worker=new Worker(new URL('./table-worker.js',document.baseURI),{type:'module'});
+    worker.onmessage=({data})=>{if(data.progress!=null){window.dispatchEvent(new CustomEvent('finch-import-progress',{detail:data.progress}));return;}worker.terminate();data.error?reject(Error(data.error)):resolve({...data,sections:[]});};
+    worker.onerror=e=>{worker.terminate();reject(Error(e.message||'Import worker failed.'));};
+    worker.postMessage({file});
+  });
   const data=await file.arrayBuffer();
-  if(ext==='.csv')return {tables:[table('CSV',csv(new TextDecoder().decode(data)))],sections:[],warnings:[]};
-  if(ext==='.xlsx'){
-    const wb=new ExcelJS.Workbook();await wb.xlsx.load(data);const tables=[];
-    wb.eachSheet(ws=>{const rows=[];ws.eachRow({includeEmpty:false},row=>{if(rows.length<2001)rows.push(row.values.slice(1,51));});if(rows.length)tables.push(table(ws.name,rows));});
-    return {tables,sections:[],warnings:['First nonempty row supplies headers. Formula cells use saved results. Tables are limited to 2,000 rows and 50 columns.']};
-  }
   if(ext==='.docx'){
-    const result=await mammoth.extractRawText({arrayBuffer:data}), paras=result.value.slice(0,100000).split(/\n\s*\n/).filter(x=>x.trim()), sections=[];
+    const [result,html]=await Promise.all([mammoth.extractRawText({arrayBuffer:data}),mammoth.convertToHtml({arrayBuffer:data})]);
+    const paras=result.value.slice(0,100000).split(/\n\s*\n/).filter(x=>x.trim()), sections=[];
     for(let i=0;i<paras.length;i+=8)sections.push({title:'Text section '+(sections.length+1),text:paras.slice(i,i+8).join('\n\n')});
-    return {tables:[],sections,warnings:['Text extraction omits layout and images.']};
+    return {tables:htmlTables(html.value),sections,warnings:['Text and tables are extracted. Layout and images are not preserved.']};
   }
   if(ext==='.pdf'){
-    const pdf=await pdfjs.getDocument({data:new Uint8Array(data)}).promise, sections=[];
+    const pdf=await pdfjs.getDocument({data:new Uint8Array(data)}).promise, sections=[],tables=[];
     try{for(let i=1;i<=Math.min(pdf.numPages,500);i++){
       const page=await pdf.getPage(i), content=await page.getTextContent();
       sections.push({title:'Page '+i,text:content.items.map(x=>x.str||'').join(' ').slice(0,100000)});
+      const table=pdfTable(content.items,i);if(table)tables.push(table);
     }}finally{await pdf.destroy();}
-    return {tables:[],sections,warnings:['Scans require OCR. Text order may differ from the page layout. PDF previews are limited to 500 pages.']};
+    return {tables,sections,warnings:['Detected PDF tables are approximate. Review columns against the source. Scans require OCR. PDF previews are limited to 500 pages.']};
   }
   if(ext==='.pptx'){
-    const zip=await JSZip.loadAsync(data), parser=new XMLParser({preserveOrder:true,ignoreAttributes:true}), sections=[];
+    const zip=await JSZip.loadAsync(data), parser=new XMLParser({preserveOrder:true,ignoreAttributes:true}), sections=[],tables=[];
     const files=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a,b)=>Number(a.match(/(\d+)\.xml/)[1])-Number(b.match(/(\d+)\.xml/)[1]));
-    for(const f of files)sections.push({title:'Slide '+f.match(/(\d+)\.xml/)[1],text:slideTexts(parser.parse(await zip.file(f).async('string'))).join('\n')});
-    return {tables:[],sections,warnings:['Slide text is shown in file-number order. Visual layouts are not rendered.']};
+    for(const f of files){const slide=f.match(/(\d+)\.xml/)[1],xml=await zip.file(f).async('string');sections.push({title:'Slide '+slide,text:slideTexts(parser.parse(xml)).join('\n')});tables.push(...slideTables(xml,slide));}
+    return {tables,sections,warnings:['Slide text and tables are shown in file-number order. Visual layouts are not rendered.']};
   }
   throw Error('Supported formats are XLSX, CSV, DOCX, PDF and PPTX.');
 }
 async function importFile(file,extra={}) {
-  if(file.size>25*1024*1024)throw Error('File exceeds 25 MB.');
+  const quota=await navigator.storage?.estimate?.().catch(()=>null);
+  if(quota?.quota&&file.size>quota.quota-(quota.usage||0))throw Error('File exceeds available browser storage. Free space and retry.');
   const ext='.'+file.name.split('.').pop().toLowerCase(), content=await extract(file,ext);
   const record={id:crypto.randomUUID(),name:file.name,ext,updatedAt:new Date().toISOString(),...content,...extra};
   await put(record);notify();return record;
@@ -121,8 +106,16 @@ async function watchFolder() {
 }
 async function apiFetch(url,options={}) {
   try{
-    if(url==='/api/documents'&&!options.method)return Response.json(await all());
-    if(url==='/api/documents'&&options.method==='POST')return Response.json(await importFile(options.body.get('file')),{status:201});
+    if(url==='/api/documents'&&!options.method)return localResponse(await all());
+    if(url.startsWith('/api/documents/')&&!options.method){const d=await get(url.split('/').pop());return d?localResponse(d):localResponse({error:'Not found'},404);}
+    if(url==='/api/documents'&&options.method==='POST')return localResponse(await importFile(options.body.get('file')),201);
+    if(url.startsWith('/api/documents/')&&options.method==='PUT'){
+      const id=url.split('/').pop(),old=await transaction('readonly',s=>s.get(id));
+      if(!old)return Response.json({error:'Workspace document not found.'},{status:404});
+      if(old.source==='Watched folder')return Response.json({error:'Make an uploaded copy to edit a watched file.'},{status:409});
+      const record={...old,tables:options.body.tables??old.tables,analysisConfig:options.body.analysisConfig??old.analysisConfig,updatedAt:new Date().toISOString()};
+      await put(record);channel?.postMessage('update');return localResponse(record);
+    }
     if(url.startsWith('/api/documents/')&&options.method==='DELETE'){await remove(url.split('/').pop());notify();return new Response(null,{status:204});}
     return Response.json({error:'Unknown operation'},{status:404});
   }catch(e){return Response.json({error:e.message},{status:422});}

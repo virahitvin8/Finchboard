@@ -2,7 +2,7 @@
 
 ## Studio visual and hosting research
 
-The companion studio uses [React Kawaii](https://github.com/elizabetdev/react-kawaii) under MIT. Its SVG components are rendered at build time in five characters and three moods. [Sharp](https://github.com/lovell/sharp) creates transparent PNG and flattened JPG exports. The market garden and shark badges are original SVG illustrations. Animation is provided by CSS and respects reduced-motion settings. The badges are symbolic illustrations and do not depict individual investors.
+The market garden and archive badges are original SVG illustrations. Animation respects reduced-motion settings. The badges are symbolic and do not depict individual investors. Companion Studio has been removed.
 
 The default board includes a factual subset of the existing [independent Shark Tank India archive](https://sharktankindia.com/). It contains 789 pitch records across five seasons. The archive is not an official or audited source. Pitch-time figures, on-show outcomes and listed investors are not proof of completed investments or current performance. The snapshot omits descriptive prose and preserves per-record source links. Investor aliases are expanded and obvious amount prefixes removed during export. Follow-up entries are entered by the researcher and stored on the current device.
 
@@ -23,7 +23,7 @@ Online documents remain in the visitor's browser. Folder access requires permiss
 
 | Area | Selected project | Role and trade-off |
 | --- | --- | --- |
-| Spreadsheets | [ExcelJS](https://github.com/exceljs/exceljs) | Reads XLSX worksheets and saved cell values. Formula recalculation is outside the importer. |
+| Spreadsheets | [SheetJS](https://git.sheetjs.com/SheetJS/sheetjs) | Reads XLSX worksheets and saved cell values. Formula recalculation is outside the importer. See the [universal workspace report](UNIVERSAL-WORKSPACE.md) for selection details. |
 | Word | [Mammoth](https://github.com/mwilliamson/mammoth.js) | Extracts DOCX text. Layout and images are not preserved in the text view. |
 | PDF | [pdf-parse](https://github.com/mehmet-kozan/pdf-parse) | Extracts text from PDFs. Scans require a separate OCR step. |
 | Slides | [JSZip](https://github.com/Stuk/jszip) and [fast-xml-parser](https://github.com/NaturalIntelligence/fast-xml-parser) | Reads text from PPTX slide XML. Visual rendering and presentation order metadata are not implemented. |

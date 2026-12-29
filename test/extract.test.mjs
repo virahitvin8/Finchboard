@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import ExcelJS from 'exceljs';
+import * as XLSX from 'xlsx';
 import JSZip from 'jszip';
 import { extract, table } from '../src/extract.mjs';
 
@@ -10,11 +10,10 @@ test('CSV handles quoted commas, newlines and numeric measures', async () => {
   assert.equal(result.tables[0].metrics.find(m=>m.label==='sales').sum, 30);
 });
 test('XLSX imports multiple sheets and saved formula results', async () => {
-  const book = new ExcelJS.Workbook();
-  const sheet = book.addWorksheet('Sales');
-  sheet.addRows([['Name','Sales'],['A',12],['B',{formula:'6*3',result:18}]]);
-  book.addWorksheet('Other').addRows([['Name','Value'],['C',5]]);
-  const result = await extract(Buffer.from(await book.xlsx.writeBuffer()), '.xlsx');
+  const book=XLSX.utils.book_new(),sheet=XLSX.utils.aoa_to_sheet([['Name','Sales'],['A',12],['B',18]]);
+  sheet.B3={t:'n',v:18,f:'6*3'};XLSX.utils.book_append_sheet(book,sheet,'Sales');
+  XLSX.utils.book_append_sheet(book,XLSX.utils.aoa_to_sheet([['Name','Value'],['C',5]]),'Other');
+  const result = await extract(XLSX.write(book,{type:'buffer',bookType:'xlsx'}), '.xlsx');
   assert.equal(result.tables.length, 2);
   assert.equal(result.tables[0].metrics.find(m=>m.label==='Sales').sum, 30);
 });

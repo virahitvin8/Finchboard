@@ -1,5 +1,7 @@
 name: Test
 on: [push, pull_request]
+env:
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 jobs:
   test:
     runs-on: ubuntu-latest

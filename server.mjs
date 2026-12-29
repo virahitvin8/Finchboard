@@ -16,14 +16,15 @@ app.use((req, res, next) => {
   if (!['localhost', '127.0.0.1', '[::1]'].includes(req.hostname)) return res.sendStatus(403);
   next();
 });
-const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 25 * 1024 * 1024, files: 1 } });
+const maxUploadMB=Number(process.env.FINCHBOARD_MAX_UPLOAD_MB||512);
+const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: maxUploadMB * 1024 * 1024, files: 1 } });
 const clients = new Set();
 function notify() { for (const client of clients) client.write('event: update\ndata: changed\n\n'); }
 app.get('/api/events', (req, res) => {
   res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
   res.flushHeaders(); clients.add(res); req.on('close', () => clients.delete(res));
 });
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: `${maxUploadMB}mb` }));
 // This service is local by default. Reject cross-origin writes to the local workspace.
 app.use('/api', (req, res, next) => {
   if (!['GET', 'HEAD'].includes(req.method) && req.get('origin') && req.get('origin') !== `http://${req.get('host')}`) return res.sendStatus(403);
@@ -40,6 +41,18 @@ async function save(record) {
   await fs.rename(tmp, file);
 }
 app.get('/api/documents', async (_req, res) => res.json(await records()));
+app.get('/api/documents/:id',async(req,res)=>{
+  if(!/^[a-f0-9-]{36}$/.test(req.params.id))return res.sendStatus(400);
+  try{res.json(JSON.parse(await fs.readFile(path.join(store,req.params.id+'.json'),'utf8')));}catch{res.sendStatus(404);}
+});
+app.put('/api/documents/:id',async(req,res)=>{
+  if(!/^[a-f0-9-]{36}$/.test(req.params.id))return res.sendStatus(400);
+  try{const old=JSON.parse(await fs.readFile(path.join(store,req.params.id+'.json'),'utf8'));
+    if(old.source==='Watched folder')return res.status(409).json({error:'Copy the watched file before editing.'});
+    const record={...old,tables:req.body.tables??old.tables,analysisConfig:req.body.analysisConfig??old.analysisConfig,updatedAt:new Date().toISOString()};
+    await save(record);notify();res.json(record);
+  }catch{res.sendStatus(404);}
+});
 app.post('/api/documents', upload.single('file'), async (req, res) => {
   if (!req.file) return res.status(400).json({ error: 'Select a file.' });
   const ext = path.extname(req.file.originalname).toLowerCase();
@@ -58,6 +71,8 @@ app.delete('/api/documents/:id', async (req, res) => {
   res.sendStatus(204);
 });
 app.get('/vendor/chart.js', (_req, res) => res.sendFile(path.join(root, 'node_modules/chart.js/dist/chart.umd.js')));
+app.use('/ai-runtime',express.static(path.join(root,'dist/ai-runtime')));
+app.get(['/ai-worker.js','/table-worker.js'],(req,res)=>res.sendFile(path.join(root,'dist',path.basename(req.path))));
 app.use(express.static(path.join(root, 'public')));
 app.use((err, _req, res, _next) => res.status(400).json({ error: err.message }));
 const port = Number(process.env.PORT || 4173);
@@ -72,7 +87,7 @@ if (watchDir) {
     const sourceKey = createHash('sha256').update(path.join(folder, name)).digest('hex');
     try {
       const file = path.join(folder, name), stat = await fs.stat(file);
-      if (!stat.isFile() || stat.size > 25 * 1024 * 1024) return;
+      if (!stat.isFile() || stat.size > maxUploadMB * 1024 * 1024) return;
       const bytes = await fs.readFile(file);
       const hash = createHash('sha256').update(bytes).digest('hex');
       if (hashes.get(name) === hash) return;

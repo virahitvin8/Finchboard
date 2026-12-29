@@ -1,6 +1,8 @@
 import {archiveDocument,demoDocument,renderBoard} from './board.mjs';
+import {exampleDatasets,renderUniversal,clearUniversalCharts} from './universal.mjs';
+import {csvText} from './data-engine.mjs';
 const $ = id => document.getElementById(id);
-const apiFetch = (...args) => window.FINCH_API ? window.FINCH_API.fetch(...args) : fetch(...args);
+const apiFetch = (url,options={}) => window.FINCH_API ? window.FINCH_API.fetch(url,options) : fetch(url,options.method==='PUT'?{...options,headers:{'Content-Type':'application/json'},body:JSON.stringify(options.body)}:options);
 let docs = [], selected = '', widgets = [], charts = [];
 try { widgets = JSON.parse(localStorage.getItem('finch-widgets') || '[]'); } catch {}
 let initialized = new Set();
@@ -15,39 +17,42 @@ function save() { localStorage.setItem('finch-widgets', JSON.stringify(widgets))
 function initializeWidgets() {
   for (const d of docs) {
     if (initialized.has(d.id)) continue;
-    if (studyTable(d) || ['Illustrative demo','Archive snapshot'].includes(d.source)) { initialized.add(d.id); continue; }
-    for (const [i,t] of (d.tables || []).entries()) {
-      const m = t.metrics.find(x=>/revenue|sales|amount|profit|income/i.test(x.label)) ||
-        t.metrics.find(x=>!/^(season|episode|.*year|id)$/i.test(x.label)) || t.metrics[0]; if (!m) continue;
-      const group = t.headers.findIndex((_,j) => !t.metrics.some(x => x.column === j));
-      widgets.push({doc:d.id,table:i,measure:m.column,group,type:'metric',label:`${t.name} · ${m.label}`});
-      widgets.push({doc:d.id,table:i,measure:m.column,group,type:'bar',label:`${m.label} by ${group < 0 ? 'row' : t.headers[group]}`});
-    }
     initialized.add(d.id);
   }
   save(); localStorage.setItem('finch-initialized',JSON.stringify([...initialized]));
 }
 async function refresh() {
   const res = await apiFetch('/api/documents'); if (!res.ok) throw Error('Could not load library');
-  docs = [await archiveDocument(),demoDocument(),...(await res.json()).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))].filter(Boolean);
+  docs = [...exampleDatasets(),await archiveDocument(),demoDocument(),...(await res.json()).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))].filter(Boolean);
   initializeWidgets();
   if (!docs.some(d => d.id === selected)) selected = docs[0].id;
+  await hydrate(selected);
   render();
 }
 function current() { return docs.find(d => d.id === selected); }
+async function hydrate(id){
+  const d=docs.find(x=>x.id===id);if(!d?.catalogOnly)return;
+  const res=await apiFetch('/api/documents/'+id);if(!res.ok)throw Error('Could not open dataset.');
+  const full=await res.json();docs=docs.map(x=>x.id===id?full:x);
+}
+async function selectWorkspace(id){try{await hydrate(id);selected=id;render();}catch(e){toast(e.message);}}
 function render() {
-  renderBoard(docs,selected,id=>{selected=id;render();});
+  const d=current(),archive=d?.source==='Archive snapshot';
+  $('universal').hidden=archive; $('overview').hidden=!archive;
+  const select=selectWorkspace;
+  if(archive){clearUniversalCharts();renderBoard(docs,selected,select);}
+  else if(d)renderUniversal(d,docs,select,saveWorkspace,render,copyWorkspace);
   $('summary').replaceChildren();
   const tables = docs.flatMap(d => d.tables || []);
-  const stats = [['Documents',docs.length],['Data tables',tables.length],['Data rows',tables.reduce((a,t) => a+t.rows.length,0)],['Text sections',docs.reduce((a,d) => a+(d.sections?.length || 0),0)]];
+  const stats = [['Documents',docs.length],['Data tables',tables.length],['Data rows',tables.reduce((a,t) => a+(t.rowCount??t.rows.length),0)],['Text sections',docs.reduce((a,d) => a+(d.sectionCount??d.sections?.length??0),0)]];
   for (const [label,value] of stats) { const card = el('div',null,'tile'); card.append(el('small',label),el('strong',fmt(value))); $('summary').append(card); }
   $('document').replaceChildren(...docs.map(d => option(d.id,d.name))); $('document').value = selected;
-  const d = current(); $('documentInfo').replaceChildren();
+  $('documentInfo').replaceChildren();
   if (!d) $('documentInfo').append(el('span','Add a document to inspect its contents.'));
   else {
-    $('documentInfo').append(el('strong',d.name),el('p',d.source==='Illustrative demo'?'Fictional example dataset':d.source==='Archive snapshot'?'Independent archive snapshot · Pitch-time figures':'Updated '+new Date(d.updatedAt).toLocaleString()+' · '+(d.source || 'Uploaded')));
+    $('documentInfo').append(el('strong',d.name),el('p',d.source==='Workspace example'||d.source==='Illustrative demo'?'Fictional example dataset':d.source==='Archive snapshot'?'Independent archive snapshot · Pitch-time figures':'Updated '+new Date(d.updatedAt).toLocaleString()+' · '+(d.source || 'Uploaded')));
     for (const w of d.warnings || []) $('documentInfo').append(el('p',w));
-    if (!['Watched folder','Illustrative demo','Archive snapshot'].includes(d.source)) {
+    if (!['Watched folder','Workspace example','Illustrative demo','Archive snapshot'].includes(d.source)) {
       const remove = el('button','Remove from library','secondary');
       remove.onclick = async () => { if (!confirm('Remove this indexed document from the library?')) return; await apiFetch('/api/documents/'+d.id,{method:'DELETE'}); await refresh(); };
       $('documentInfo').append(remove);
@@ -57,6 +62,19 @@ function render() {
   const isStudy = Boolean(studyTable(d));
   $('filters').hidden = isStudy || !d?.tables?.length;
   $('preview').hidden = isStudy;
+}
+async function saveWorkspace(record){
+  if(['Workspace example','Illustrative demo','Archive snapshot','Watched folder'].includes(record.source)){
+    docs=docs.map(d=>d.id===record.id?record:d);return;
+  }
+  const response=await apiFetch('/api/documents/'+record.id,{method:'PUT',body:record});
+  const result=await response.json();if(!response.ok)throw Error(result.error||'Save failed.');
+  docs=docs.map(d=>d.id===record.id?result:d);
+}
+async function copyWorkspace(doc,sheet=0){
+  const t=doc.tables?.[sheet];if(!t)return;
+  const file=new File([csvText(t)],t.name+' editable.csv',{type:'text/csv'});
+  await upload([file]);
 }
 function studyTable(d) {
   if(d?.source==='Archive snapshot') return null;
@@ -267,49 +285,49 @@ $('confirm').onclick = () => {
   const measure = Number($('measure').value), label = type === 'table' ? t.t.name : t.t.metrics.find(m=>m.column===measure)?.label;
   widgets.push({doc:t.doc,table:t.i,measure,group:Number($('group').value),type,label,manual:true}); save(); $('controls').hidden = true; renderWidgets();
 };
-$('document').onchange = () => { selected = $('document').value; render(); };
+$('document').onchange = () => selectWorkspace($('document').value);
 async function upload(files) {
-  for (const file of files) {
+  const batch=Array.from(files);let completed=0;
+  for (const file of batch) {
+    $('live').textContent=`Importing ${completed+1}/${batch.length}`;
     const form = new FormData(); form.append('file',file);
     try {
       const res = await apiFetch('/api/documents',{method:'POST',body:form}); const data = await res.json();
       if (!res.ok) throw Error(data.error || 'Upload failed');
       selected = data.id;
     } catch (err) { toast(file.name + ' · ' + err.message); }
+    completed++;
   }
-  await refresh();
+  await refresh();$('live').textContent=window.FINCH_API?'Private workspace':'Live connection';
 }
-$('files').onchange = e => upload(e.target.files);
+window.addEventListener('finch-import-progress',e=>{$('live').textContent=`Importing · ${e.detail}%`;});
+$('files').onchange = async e => {const files=Array.from(e.target.files);e.target.value='';await upload(files);};
 document.querySelector('label[for="files"]').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('files').click();}};
 for (const event of ['dragenter','dragover']) $('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.add('over');});
 for (const event of ['dragleave','drop']) $('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.remove('over');});
 $('drop').ondrop = e => upload(e.dataTransfer.files);
+let dragDepth=0;
+window.addEventListener('dragenter',e=>{if(!e.dataTransfer?.types.includes('Files'))return;e.preventDefault();dragDepth++;document.body.classList.add('file-drag');});
+window.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault();});
+window.addEventListener('dragleave',e=>{if(!e.dataTransfer?.types.includes('Files'))return;if(--dragDepth<=0){dragDepth=0;document.body.classList.remove('file-drag');}});
+window.addEventListener('drop',e=>{if(!e.dataTransfer?.types.includes('Files'))return;e.preventDefault();dragDepth=0;document.body.classList.remove('file-drag');if(e.target!==$('drop')&&!$('drop').contains(e.target))upload(e.dataTransfer.files);});
 $('sample').onclick = async () => {
   try {
     const r = await fetch('./sample.csv'); if (!r.ok) throw Error('Sample unavailable');
     await upload([new File([await r.blob()],'Finchboard sample.csv',{type:'text/csv'})]);
   } catch (e) { toast(e.message); }
 };
-for (const link of document.querySelectorAll('.nav-link')) link.onclick = e => {
+for (const link of document.querySelectorAll('.nav-link')) link.onclick = async e => {
+  if(link.hash==='#dealFloor'&&current()?.source!=='Archive snapshot'){
+    e.preventDefault();const archive=docs.find(d=>d.source==='Archive snapshot');
+    if(!archive){toast('Archive unavailable.');return;}await selectWorkspace(archive.id);$('dealFloor').scrollIntoView();
+  }
+  if(link.hash==='#overview'){
+    e.preventDefault();if(current()?.source==='Archive snapshot')await selectWorkspace('workspace-example');$('universal').scrollIntoView();
+  }
   if (link.hash === '#study' && $('study').hidden) { e.preventDefault(); toast('Select a Shark Tank study file to open the deal floor.'); $('library').scrollIntoView(); return; }
   document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('active',a===link));
 };
-const companionNames={cat:'Kumo · Cat',planet:'Aster · Planet',ghost:'Puff · Ghost',cyborg:'Byte · Cyborg',astronaut:'Nova · Astronaut'};
-const moods=['happy','excited','blissful'];
-let companion={type:'cat',mood:0};
-try {const p=JSON.parse(localStorage.getItem('finch-companion')||'{}');if(p.type in companionNames)companion.type=p.type;if(Number.isInteger(p.mood)&&p.mood>=0&&p.mood<3)companion.mood=p.mood;}catch{}
-function updateCompanion(){
-  $('companionType').value=companion.type;
-  $('companionImage').src='./companions/'+companion.type+'-'+moods[companion.mood]+'.svg';
-  $('companionImage').alt=companionNames[companion.type]+' · '+moods[companion.mood];
-  $('companionDownload').href='./companions/'+companion.type+'-'+moods[companion.mood]+'.png';
-  $('companionName').textContent=companionNames[companion.type];
-  $('companionMood').title='Mood: '+moods[companion.mood]+'. Click to change.';
-  localStorage.setItem('finch-companion',JSON.stringify(companion));
-}
-$('companionType').onchange=()=>{companion.type=$('companionType').value;updateCompanion();};
-$('companionMood').onclick=()=>{companion.mood=(companion.mood+1)%moods.length;updateCompanion();};
-updateCompanion();
 if (window.FINCH_API) {
   $('live').textContent = 'Private workspace';
   $('privacyNote').textContent = 'Browser workspace · Documents are processed and stored on this device. Browser storage can be cleared by your browser.';
