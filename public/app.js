@@ -5,7 +5,7 @@ import {exportAction} from './downloads.mjs';
 import {setupUpdates,describeStorage} from './updates.mjs';
 const $ = id => document.getElementById(id);
 const apiFetch = (url,options={}) => window.FINCH_API ? window.FINCH_API.fetch(url,options) : fetch(url,options.method==='PUT'?{...options,headers:{'Content-Type':'application/json'},body:JSON.stringify(options.body)}:options);
-let docs = [], selected = '', widgets = [], charts = [], archive = null;
+let docs = [], selected = '', widgets = [], charts = [], archive = null, legacySamples = [];
 try { widgets = JSON.parse(localStorage.getItem('finch-widgets') || '[]'); } catch {}
 let initialized = new Set();
 let filters = new Map();
@@ -25,7 +25,8 @@ function initializeWidgets() {
 }
 async function refresh() {
   const res = await apiFetch('/api/documents'); if (!res.ok) throw Error('Could not load library');
-  docs = [...(await res.json()).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)),...(archive?[archive]:[])];
+  const entries=await res.json();legacySamples=entries.filter(d=>d.legacyDemo);
+  docs = [...entries.filter(d=>!d.legacyDemo).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)),...(archive?[archive]:[])];
   initializeWidgets();
   if (!docs.some(d => d.id === selected)) selected = docs[0]?.id||'';
   await hydrate(selected);
@@ -56,6 +57,12 @@ function render() {
   for (const [label,value] of stats) { const card = el('div',null,'tile'); card.append(el('small',label),el('strong',fmt(value))); $('summary').append(card); }
   $('document').replaceChildren(...(docs.length?docs.map(d => option(d.id,d.name)):[option('','No files imported')])); $('document').value = selected;
   $('documentInfo').replaceChildren();
+  const legacy=$('legacySamples');legacy.replaceChildren();legacy.hidden=!legacySamples.length;
+  if(legacySamples.length){legacy.append(el('summary',`Archived sample copies (${legacySamples.length})`),el('p','These exact copies of the former sample are excluded from dashboard totals. They remain stored until you remove them.'));
+    for(const sample of legacySamples){const remove=el('button','Remove '+sample.name,'secondary');remove.onclick=async()=>{
+      if(!confirm('Permanently remove this saved sample copy?'))return;
+      try{const result=await apiFetch('/api/documents/'+sample.id,{method:'DELETE'});if(!result.ok)throw Error('Removal failed.');await refresh();}catch(e){toast(e.message);}
+    };legacy.append(remove);}}
   if (!d) $('documentInfo').append(el('span','Add a document to inspect its contents.'));
   else {
     $('documentInfo').append(el('strong',d.name),el('p',d.source==='Archive snapshot'?'Independent archive snapshot · Pitch-time figures':'Updated '+new Date(d.updatedAt).toLocaleString()+' · '+(d.source || 'Uploaded')));

@@ -3,6 +3,7 @@ import JSZip from 'jszip';
 import { XMLParser } from 'fast-xml-parser';
 import * as pdfjs from 'pdfjs-dist/build/pdf.mjs';
 import {htmlTables,slideTables,pdfTable} from '../public/document-tables.mjs';
+import {isLegacySample} from '../public/legacy-demo.mjs';
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL('./pdf.worker.min.mjs', import.meta.url).href;
 const events = new EventTarget();
@@ -31,7 +32,8 @@ async function transaction(mode, action) {
 }
 function summary(d){const {originalFile,...meta}=d;return {...meta,sections:[],sectionCount:d.sections?.length||0,tables:(d.tables||[]).map(t=>({name:t.name,headers:t.headers,metrics:t.metrics,rows:[],rowCount:t.rows.length})),catalogOnly:true};}
 async function catalog(action){const db=await database;return new Promise((resolve,reject)=>{const tx=db.transaction(['documents','catalog'],'readwrite');let result;action(tx.objectStore('documents'),tx.objectStore('catalog'),v=>result=v);tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
-const all=async()=>{const db=await database;return new Promise((resolve,reject)=>{const tx=db.transaction('catalog'),r=tx.objectStore('catalog').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});};
+const all=async()=>{const db=await database;const entries=await new Promise((resolve,reject)=>{const tx=db.transaction('catalog'),r=tx.objectStore('catalog').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});
+  return Promise.all(entries.map(async d=>d.name==='Finchboard sample.csv'&&isLegacySample(await get(d.id))?{...d,legacyDemo:true}:d));};
 const get=id=>transaction('readonly',s=>s.get(id));
 const put=record=>catalog((d,c)=>{d.put(record);c.put(summary(record));});
 const remove=id=>catalog((d,c)=>{d.delete(id);c.delete(id);});
