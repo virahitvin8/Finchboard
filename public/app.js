@@ -1,9 +1,11 @@
-import {archiveDocument,demoDocument,renderBoard} from './board.mjs';
-import {exampleDatasets,renderUniversal,clearUniversalCharts} from './universal.mjs';
+import {archiveDocument,renderBoard} from './board.mjs';
+import {renderUniversal,clearUniversalCharts} from './universal.mjs';
 import {csvText} from './data-engine.mjs';
+import {exportAction} from './downloads.mjs';
+import {setupUpdates,describeStorage} from './updates.mjs';
 const $ = id => document.getElementById(id);
 const apiFetch = (url,options={}) => window.FINCH_API ? window.FINCH_API.fetch(url,options) : fetch(url,options.method==='PUT'?{...options,headers:{'Content-Type':'application/json'},body:JSON.stringify(options.body)}:options);
-let docs = [], selected = '', widgets = [], charts = [];
+let docs = [], selected = '', widgets = [], charts = [], archive = null;
 try { widgets = JSON.parse(localStorage.getItem('finch-widgets') || '[]'); } catch {}
 let initialized = new Set();
 let filters = new Map();
@@ -23,9 +25,9 @@ function initializeWidgets() {
 }
 async function refresh() {
   const res = await apiFetch('/api/documents'); if (!res.ok) throw Error('Could not load library');
-  docs = [...exampleDatasets(),await archiveDocument(),demoDocument(),...(await res.json()).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))].filter(Boolean);
+  docs = [...(await res.json()).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt)),...(archive?[archive]:[])];
   initializeWidgets();
-  if (!docs.some(d => d.id === selected)) selected = docs[0].id;
+  if (!docs.some(d => d.id === selected)) selected = docs[0]?.id||'';
   await hydrate(selected);
   render();
 }
@@ -39,6 +41,12 @@ async function selectWorkspace(id){try{await hydrate(id);selected=id;render();}c
 function render() {
   const d=current(),archive=d?.source==='Archive snapshot';
   $('universal').hidden=archive; $('overview').hidden=!archive;
+  document.querySelector('.workspace-toolbar').hidden=!d||archive;
+  $('emptyWorkspace').hidden=Boolean(d);$('workspaceDrop').hidden=!d;
+  $('widgetArea').hidden=!d;
+  $('summary').hidden=!d;
+  $('exportPdf').hidden=!d;
+  if(!d){clearUniversalCharts();$('universalBody').replaceChildren();}
   const select=selectWorkspace;
   if(archive){clearUniversalCharts();renderBoard(docs,selected,select);}
   else if(d)renderUniversal(d,docs,select,saveWorkspace,render,copyWorkspace);
@@ -46,13 +54,13 @@ function render() {
   const tables = docs.flatMap(d => d.tables || []);
   const stats = [['Documents',docs.length],['Data tables',tables.length],['Data rows',tables.reduce((a,t) => a+(t.rowCount??t.rows.length),0)],['Text sections',docs.reduce((a,d) => a+(d.sectionCount??d.sections?.length??0),0)]];
   for (const [label,value] of stats) { const card = el('div',null,'tile'); card.append(el('small',label),el('strong',fmt(value))); $('summary').append(card); }
-  $('document').replaceChildren(...docs.map(d => option(d.id,d.name))); $('document').value = selected;
+  $('document').replaceChildren(...(docs.length?docs.map(d => option(d.id,d.name)):[option('','No files imported')])); $('document').value = selected;
   $('documentInfo').replaceChildren();
   if (!d) $('documentInfo').append(el('span','Add a document to inspect its contents.'));
   else {
-    $('documentInfo').append(el('strong',d.name),el('p',d.source==='Workspace example'||d.source==='Illustrative demo'?'Fictional example dataset':d.source==='Archive snapshot'?'Independent archive snapshot · Pitch-time figures':'Updated '+new Date(d.updatedAt).toLocaleString()+' · '+(d.source || 'Uploaded')));
+    $('documentInfo').append(el('strong',d.name),el('p',d.source==='Archive snapshot'?'Independent archive snapshot · Pitch-time figures':'Updated '+new Date(d.updatedAt).toLocaleString()+' · '+(d.source || 'Uploaded')));
     for (const w of d.warnings || []) $('documentInfo').append(el('p',w));
-    if (!['Watched folder','Workspace example','Illustrative demo','Archive snapshot'].includes(d.source)) {
+    if (d.source!=='Archive snapshot') {
       const remove = el('button','Remove from library','secondary');
       remove.onclick = async () => { if (!confirm('Remove this indexed document from the library?')) return; await apiFetch('/api/documents/'+d.id,{method:'DELETE'}); await refresh(); };
       $('documentInfo').append(remove);
@@ -64,7 +72,7 @@ function render() {
   $('preview').hidden = isStudy;
 }
 async function saveWorkspace(record){
-  if(['Workspace example','Illustrative demo','Archive snapshot','Watched folder'].includes(record.source)){
+  if(['Archive snapshot','Watched folder'].includes(record.source)){
     docs=docs.map(d=>d.id===record.id?record:d);return;
   }
   const response=await apiFetch('/api/documents/'+record.id,{method:'PUT',body:record});
@@ -298,7 +306,7 @@ async function upload(files) {
     } catch (err) { toast(file.name + ' · ' + err.message); }
     completed++;
   }
-  await refresh();$('live').textContent=window.FINCH_API?'Private workspace':'Live connection';
+  await refresh();if(window.FINCH_API)describeStorage();$('live').textContent=window.FINCH_API?'Private workspace':'Live connection';
 }
 window.addEventListener('finch-import-progress',e=>{$('live').textContent=`Importing · ${e.detail}%`;});
 $('files').onchange = async e => {const files=Array.from(e.target.files);e.target.value='';await upload(files);};
@@ -311,24 +319,22 @@ window.addEventListener('dragenter',e=>{if(!e.dataTransfer?.types.includes('File
 window.addEventListener('dragover',e=>{if(e.dataTransfer?.types.includes('Files'))e.preventDefault();});
 window.addEventListener('dragleave',e=>{if(!e.dataTransfer?.types.includes('Files'))return;if(--dragDepth<=0){dragDepth=0;document.body.classList.remove('file-drag');}});
 window.addEventListener('drop',e=>{if(!e.dataTransfer?.types.includes('Files'))return;e.preventDefault();dragDepth=0;document.body.classList.remove('file-drag');if(e.target!==$('drop')&&!$('drop').contains(e.target))upload(e.dataTransfer.files);});
-$('sample').onclick = async () => {
-  try {
-    const r = await fetch('./sample.csv'); if (!r.ok) throw Error('Sample unavailable');
-    await upload([new File([await r.blob()],'Finchboard sample.csv',{type:'text/csv'})]);
-  } catch (e) { toast(e.message); }
-};
+$('emptyUpload').onclick=()=>$('files').click();
+$('exportPdf').onclick=()=>{const d=current();if(d)exportAction('downloadDashboard',$(d.source==='Archive snapshot'?'overview':'universal'),d.name).catch(e=>toast(e.message||'PDF export failed.'));};
 for (const link of document.querySelectorAll('.nav-link')) link.onclick = async e => {
-  if(link.hash==='#dealFloor'&&current()?.source!=='Archive snapshot'){
-    e.preventDefault();const archive=docs.find(d=>d.source==='Archive snapshot');
-    if(!archive){toast('Archive unavailable.');return;}await selectWorkspace(archive.id);$('dealFloor').scrollIntoView();
+  if(link.hash==='#dealFloor'){
+    e.preventDefault();if(!archive){archive=await archiveDocument();if(archive)docs.push(archive);}
+    if(!archive){toast('Archive unavailable.');return;}await selectWorkspace(archive.id);$('overview').scrollIntoView();
   }
   if(link.hash==='#overview'){
-    e.preventDefault();if(current()?.source==='Archive snapshot')await selectWorkspace('workspace-example');$('universal').scrollIntoView();
+    e.preventDefault();if(current()?.source==='Archive snapshot'){const latest=docs.find(d=>d.source!=='Archive snapshot');if(latest)await selectWorkspace(latest.id);else{selected='';render();}}$('universal').scrollIntoView();
   }
+  if(link.hash==='#widgetArea'&&!current()){e.preventDefault();toast('Import a dataset to create widgets.');$('universal').scrollIntoView();return;}
   if (link.hash === '#study' && $('study').hidden) { e.preventDefault(); toast('Select a Shark Tank study file to open the deal floor.'); $('library').scrollIntoView(); return; }
   document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('active',a===link));
 };
 if (window.FINCH_API) {
+  setupUpdates();
   $('live').textContent = 'Private workspace';
   $('privacyNote').textContent = 'Browser workspace · Documents are processed and stored on this device. Browser storage can be cleared by your browser.';
   window.FINCH_API.events.addEventListener('update',()=>refresh().catch(e=>toast(e.message)));

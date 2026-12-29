@@ -22,27 +22,6 @@ export function archiveDocument(){
   return archivePromise;
 }
 
-export function demoDocument(){
-  const companies=[
-    ['Sora Harvest','Food',31,5,2.1],['Lumen Grid','Climate',26,4,3.2],
-    ['Kite Ledger','Finance',38,8,4.1],['Mori Health','Health',22,3,2.7],
-    ['Orbit Forge','Technology',34,6,3.5],['Cedar Pantry','Food',19,2,1.6],
-    ['Nova Clinic','Health',28,5,2.9],['Pixel Harbor','Technology',24,-2,3.1],
-    ['Terra Loop','Climate',18,-1,2.2],['Mint Circuit','Finance',21,3,2.4]
-  ];
-  const headers=['season','company','category','revenueCr','profitCr','fundingCr','valuationCr','investor'];
-  const rows=[];
-  for(let p=1;p<=5;p++)for(let i=0;i<companies.length;i++){
-    const [name,category,base,profit,fund]=companies[i],factor=1+(p-1)*(.09+(i%4)*.025);
-    const round=n=>Math.round(n*100)/100;
-    rows.push([p,name,category,round(base*factor),round(profit*factor+(p-1)*.35),round(fund*(.8+p*.08)),round(base*factor*(3+i*.2)),['Cedar Capital','Atlas Ventures','Horizon Fund'][i%3]]);
-  }
-  const metrics=headers.flatMap((h,i)=>{
-    const vals=rows.map(r=>number(r[i])).filter(v=>v!=null);
-    return vals.length?[{column:i,label:h,count:vals.length,sum:vals.reduce((a,b)=>a+b,0),min:Math.min(...vals),max:Math.max(...vals)}]:[];
-  });
-  return {id:'finch-demo-v2',name:'Venture signals · illustrative demo',source:'Illustrative demo',updatedAt:'2000-01-01T00:00:00.000Z',tables:[{name:'Venture signals',headers,rows,metrics}],sections:[],warnings:[]};
-}
 function column(headers,patterns){return headers.findIndex(h=>patterns.includes(normalize(h)));}
 function shape(t){
   const h=t.headers;
@@ -167,7 +146,7 @@ export function renderBoard(docs,selected,onSelect){
     const b=el('button',null,'investor-item');b.type='button';b.setAttribute('aria-pressed',String(state.investor===name));
     b.append(investorBadge(i),el('strong',name),el('small',count+' listed deals'));b.onclick=()=>{state.investor=state.investor===name?'':name;state.page=0;renderBoard(docs,selected,onSelect);};strip.append(b);
   });
-  const notice=archive?'Independent archive · Pitch-time figures, unaudited. Current valuation and profit are not recorded. Open a record for its source.':doc.source==='Illustrative demo'?'Illustrative demo · Fictional companies and figures. Add a file to analyze your own data.':
+  const notice=archive?'Independent archive · Pitch-time figures, unaudited. Current valuation and profit are not recorded. Open a record for its source.':
     'Source · '+doc.name+' / '+t.name+' · Totals use recorded values only.';
   $('boardNotice').textContent=notice;
   if(archive){const a=el('a','View archive ↗');a.href='https://sharktankindia.com/';a.target='_blank';a.rel='noopener noreferrer';$('boardNotice').append(' · ',a);}

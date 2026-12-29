@@ -29,7 +29,7 @@ async function transaction(mode, action) {
     tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
   });
 }
-function summary(d){return {...d,sections:[],sectionCount:d.sections?.length||0,tables:(d.tables||[]).map(t=>({name:t.name,headers:t.headers,metrics:t.metrics,rows:[],rowCount:t.rows.length})),catalogOnly:true};}
+function summary(d){const {originalFile,...meta}=d;return {...meta,sections:[],sectionCount:d.sections?.length||0,tables:(d.tables||[]).map(t=>({name:t.name,headers:t.headers,metrics:t.metrics,rows:[],rowCount:t.rows.length})),catalogOnly:true};}
 async function catalog(action){const db=await database;return new Promise((resolve,reject)=>{const tx=db.transaction(['documents','catalog'],'readwrite');let result;action(tx.objectStore('documents'),tx.objectStore('catalog'),v=>result=v);tx.oncomplete=()=>resolve(result);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
 const all=async()=>{const db=await database;return new Promise((resolve,reject)=>{const tx=db.transaction('catalog'),r=tx.objectStore('catalog').getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});};
 const get=id=>transaction('readonly',s=>s.get(id));
@@ -74,10 +74,11 @@ async function extract(file,ext) {
   throw Error('Supported formats are XLSX, CSV, DOCX, PDF and PPTX.');
 }
 async function importFile(file,extra={}) {
+  if(navigator.storage?.persist)await navigator.storage.persist().catch(()=>false);
   const quota=await navigator.storage?.estimate?.().catch(()=>null);
   if(quota?.quota&&file.size>quota.quota-(quota.usage||0))throw Error('File exceeds available browser storage. Free space and retry.');
   const ext='.'+file.name.split('.').pop().toLowerCase(), content=await extract(file,ext);
-  const record={id:crypto.randomUUID(),name:file.name,ext,updatedAt:new Date().toISOString(),...content,...extra};
+  const record={id:crypto.randomUUID(),name:file.name,ext,originalFile:file,updatedAt:new Date().toISOString(),...content,...extra};
   await put(record);notify();return record;
 }
 let timer=null;
@@ -99,7 +100,8 @@ async function watchFolder() {
           seen.set(name,{stamp,id:record.id});
         }catch(e){console.warn('Folder import failed',name,e.message);}
       }
-      for(const [name,old] of seen)if(!present.has(name)){await remove(old.id);seen.delete(name);notify();}
+      // Keep the indexed copy when the source disappears.
+      for(const [name] of seen)if(!present.has(name))seen.delete(name);
     }finally{busy=false;}
   }
   await scan();timer=setInterval(()=>scan().catch(console.warn),5000);return true;
@@ -113,7 +115,7 @@ async function apiFetch(url,options={}) {
       const id=url.split('/').pop(),old=await transaction('readonly',s=>s.get(id));
       if(!old)return Response.json({error:'Workspace document not found.'},{status:404});
       if(old.source==='Watched folder')return Response.json({error:'Make an uploaded copy to edit a watched file.'},{status:409});
-      const record={...old,tables:options.body.tables??old.tables,analysisConfig:options.body.analysisConfig??old.analysisConfig,updatedAt:new Date().toISOString()};
+      const record={...old,tables:options.body.tables??old.tables,sections:options.body.sections??old.sections,analysisConfig:options.body.analysisConfig??old.analysisConfig,updatedAt:new Date().toISOString()};
       await put(record);channel?.postMessage('update');return localResponse(record);
     }
     if(url.startsWith('/api/documents/')&&options.method==='DELETE'){await remove(url.split('/').pop());notify();return new Response(null,{status:204});}

@@ -1,4 +1,5 @@
 import {profile,aggregate,grouped,histogram,makeTable,numeric,pretty,csvText,periodCompare,derivedRatios} from './data-engine.mjs';
+import {exportAction} from './downloads.mjs';
 
 const $=id=>document.getElementById(id);
 const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
@@ -18,23 +19,6 @@ function chart(parent,labels,values,type,onPick){
 }
 function panel(title,sub){const p=el('article',null,'panel');p.append(el('p',sub,'eyebrow'),el('h2',title));return p;}
 function modal(title){const d=el('dialog'),head=el('div',null,'dialog-head');head.append(el('h2',title),button('Close',()=>d.close()));d.append(head);d.onclose=()=>d.remove();document.body.append(d);d.showModal();return d;}
-export function universalDemo(){
-  const headers=['Month','Channel','Product','Customers','Retained customers','Leads','Conversions','Revenue','Cost','Profit','ROI %'];
-  const rows=[];for(let m=1;m<=6;m++)for(let i=0;i<3;i++){
-    const customers=90+i*33+m*11,leads=customers*3,conversions=customers,rev=customers*(110+i*12),cost=Math.round(rev*(.73+i*.045));
-    rows.push([`2025-${String(m).padStart(2,'0')}`,['Search','Social','Direct'][i],['Basic','Plus','Pro'][i],customers,Math.round(customers*(.65+i*.08)),leads,conversions,rev,cost,rev-cost,+((rev-cost)/cost*100).toFixed(2)]);
-  }
-  return {id:'workspace-example',name:'Marketing sample · illustrative',source:'Workspace example',tables:[makeTable('Marketing',headers,rows)],sections:[],warnings:[]};
-}
-export function exampleDatasets(){
-  const farmHeaders=['Week','Field','Crop','Hectares','Rainfall mm','Irrigation hours','Yield tonnes'];
-  const farm=[];for(let w=1;w<=12;w++)for(let i=0;i<3;i++)farm.push([w,['North','South','East'][i],['Rice','Wheat','Maize'][i],120+i*45,Math.round(18+(w%5)*7+i*4),12+i*3+w%4,+(32+i*9+w*1.3).toFixed(1)]);
-  const studyHeaders=['Observation ID','Group','Treatment','Response','Concentration'];
-  const study=Array.from({length:60},(_,i)=>[String(i+1).padStart(3,'0'),i%2?'Control':'Trial',i%3?'Low':'High',+(14+(i%7)*1.2+(i%2)*2).toFixed(1),+(2+(i%5)*.3).toFixed(1)]);
-  return [universalDemo(),
-    {id:'workspace-farm-example',name:'Farm rainfall · illustrative',source:'Workspace example',tables:[makeTable('Field observations',farmHeaders,farm)],sections:[],warnings:[]},
-    {id:'workspace-study-example',name:'Research observations · illustrative',source:'Workspace example',tables:[makeTable('Observations',studyHeaders,study)],sections:[],warnings:[]}];
-}
 function exportTable(t){const url=URL.createObjectURL(new Blob([csvText(t)],{type:'text/csv;charset=utf-8'})),a=el('a');a.href=url;a.download=t.name.replace(/[^\w -]/g,'_')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function aiSuggest(headers){
   const run=()=>new Promise((resolve,reject)=>{
@@ -87,17 +71,40 @@ function editRow(doc,ti,index,p,save,redraw){
   form.append(actions);form.onsubmit=async e=>{e.preventDefault();const row=inputs.map((input,i)=>{const s=input.value;if(!s)return null;return p[i].role==='measure'?(numeric(s)??s):s;});
     const rows=t.rows.slice();if(index<0)rows.push(row);else rows[index]=row;try{await commit(rows);}catch(err){alert(err.message);}};
 }
+function documentSections(doc,body,save,redraw){
+  const sections=doc.sections||[];if(!sections.length)return;
+  const p=panel('Document text','EDITABLE EXTRACT');
+  const actions=el('div',null,'dialog-actions');
+  const run=action=>exportAction(action,doc).catch(e=>alert(e.message||'Export failed.'));
+  actions.append(button('Download updated document',()=>run('downloadDocument')));
+  if(doc.originalFile)actions.append(button('Download original',()=>run('downloadOriginal')));
+  p.append(actions,el('p','Updated document exports rebuild extracted text and tables. Original layouts and embedded media are not preserved.','panel-sub'));
+  const list=el('div'),pager=el('div',null,'pager');let page=0;p.append(list,pager);body.append(p);
+  function edit(index){
+    const d=modal('Edit '+sections[index].title),form=el('form',null,'schema-form'),input=el('textarea');
+    input.rows=12;input.value=sections[index].text||'';form.append(field('Section text',input));
+    const submit=el('button','Save text');submit.type='submit';form.append(submit);d.append(form);
+    form.onsubmit=async e=>{e.preventDefault();const next=sections.map((s,i)=>i===index?{...s,text:input.value}:s);
+      try{await save({...doc,sections:next});d.close();redraw();}catch(err){alert(err.message);}};
+  }
+  function draw(){list.replaceChildren();for(let i=page*20;i<Math.min(sections.length,(page+1)*20);i++){
+    const s=sections[i],detail=el('details',null,'preview-card');detail.append(el('summary',s.title),el('pre',s.text));
+    if(doc.source!=='Watched folder'&&doc.source!=='Archive snapshot')detail.append(button('Edit text',()=>edit(i)));list.append(detail);
+  }
+  const prev=button('Previous',()=>{page--;draw();}),next=button('Next',()=>{page++;draw();});prev.disabled=page===0;next.disabled=(page+1)*20>=sections.length;
+  pager.replaceChildren(prev,el('span',`Page ${page+1} of ${Math.ceil(sections.length/20)}`),next);}
+  draw();
+}
 export function renderUniversal(doc,docs,onSelect,save,redraw,copy){
   destroyCharts();const body=$('universalBody');body.replaceChildren();
   const source=$('workspaceSource');source.replaceChildren(...docs.map(d=>opt(d.id,d.name)));source.value=doc.id;source.onchange=()=>onSelect(source.value);
-  const copyButton=$('copyDataset'),builtin=['Workspace example','Archive snapshot','Illustrative demo','Watched folder'].includes(doc.source);
+  const copyButton=$('copyDataset'),builtin=['Archive snapshot','Watched folder'].includes(doc.source);
   copyButton.hidden=!builtin||!doc.tables?.length;copyButton.onclick=()=>copy(doc,st.sheet);
   const sheetLabel=$('universalSheetLabel'),sheet=$('universalSheet');sheetLabel.hidden=(doc.tables?.length||0)<2;
   let st=states.get(doc.id);if(!st){st={sheet:0,measure:null,group:null,time:null,filter:-1,filterValue:'*',mode:'compare',page:0,search:''};states.set(doc.id,st);}
   sheet.replaceChildren(...(doc.tables||[]).map((t,i)=>opt(i,t.name)));sheet.value=String(st.sheet);sheet.onchange=()=>{st.sheet=Number(sheet.value);st.measure=st.group=st.time=null;st.filter=-1;st.filterValue='*';st.page=0;redraw();};
   const t=doc.tables?.[st.sheet];
-  if(!t){const p=panel('Document overview','EXTRACTED TEXT'),sections=doc.sections||[];p.append(el('p',`${sections.length} sections · ${sections.reduce((n,s)=>n+String(s.text||'').split(/\s+/).filter(Boolean).length,0)} words`));
-    for(const s of sections.slice(0,100)){const details=el('details',null,'preview-card');details.append(el('summary',s.title),el('pre',s.text));p.append(details);}body.append(p);return;}
+  if(!t){documentSections(doc,body,save,redraw);return;}
   const p=getProfile(t,doc.analysisConfig?.[st.sheet]),measures=p.filter(c=>c.role==='measure'),groups=p.filter(c=>c.role==='category'),times=p.filter(c=>c.role==='time');
   const autoKey=doc.id+':'+st.sheet;
   if(!builtin&&localStorage.getItem('finch-ai-enabled')==='yes'&&!doc.analysisConfig?.[st.sheet]&&!autoSeen.has(autoKey)){
@@ -149,7 +156,10 @@ export function renderUniversal(doc,docs,onSelect,save,redraw,copy){
   if(!notes.length)notes.push('Choose a group or time column to compare records.');
   const ul=el('ul');notes.forEach(n=>ul.append(el('li',n)));findings.append(ul);body.append(findings);
   const grid=panel('Editable records','DATA TABLE');grid.classList.add('records-panel');const actions=el('div',null,'dialog-actions'),search=el('input');search.type='search';search.placeholder='Search records';search.value=st.search;
-  actions.append(search,button('Export CSV',()=>exportTable(t)));if(!builtin)actions.append(button('Add row',()=>editRow(doc,st.sheet,-1,p,save,redraw)));
+  const runExport=(action,...args)=>exportAction(action,...args).catch(e=>alert(e.message||'Export failed.'));
+  actions.append(search,button('Export CSV',()=>exportTable(t)),button('Export workbook',()=>runExport('downloadWorkbook',doc)));
+  if(doc.originalFile)actions.append(button('Download original',()=>runExport('downloadOriginal',doc)));
+  if(!builtin)actions.append(button('Add row',()=>editRow(doc,st.sheet,-1,p,save,redraw)));
   else actions.append(button('Make editable copy',()=>copy(doc)));grid.append(actions);body.append(grid);
   const tableWrap=el('div',null,'table-wrap'),table=el('table'),pager=el('div',null,'pager');grid.append(tableWrap,pager);tableWrap.append(table);
   function draw(){const q=st.search.toLowerCase(),filtered=[];for(let i=0;i<t.rows.length;i++){const r=t.rows[i];if(st.filter>=0&&st.filterValue!=='*'&&String(r[st.filter]??'')!==st.filterValue)continue;if(q&&!r.some(v=>String(v??'').toLowerCase().includes(q)))continue;filtered.push(i);}
@@ -157,5 +167,5 @@ export function renderUniversal(doc,docs,onSelect,save,redraw,copy){
     const tb=el('tbody');for(const i of filtered.slice(st.page*25,(st.page+1)*25)){const tr=el('tr');p.forEach(c=>tr.append(el('td',String(t.rows[i][c.index]??'—'))));if(!builtin){const td=el('td');td.append(button('Edit',()=>editRow(doc,st.sheet,i,p,save,redraw),'table-action'));tr.append(td);}tb.append(tr);}table.append(tb);
     const prev=button('Previous',()=>{st.page--;draw();}),next=button('Next',()=>{st.page++;draw();});prev.disabled=st.page===0;next.disabled=st.page>=pages-1;pager.replaceChildren(prev,el('span',`Page ${st.page+1} of ${pages} · ${fmt(filtered.length)} rows`),next);
   }
-  search.oninput=()=>{st.search=search.value;st.page=0;draw();};draw();
+  search.oninput=()=>{st.search=search.value;st.page=0;draw();};draw();documentSections(doc,body,save,redraw);
 }

@@ -49,7 +49,7 @@ app.put('/api/documents/:id',async(req,res)=>{
   if(!/^[a-f0-9-]{36}$/.test(req.params.id))return res.sendStatus(400);
   try{const old=JSON.parse(await fs.readFile(path.join(store,req.params.id+'.json'),'utf8'));
     if(old.source==='Watched folder')return res.status(409).json({error:'Copy the watched file before editing.'});
-    const record={...old,tables:req.body.tables??old.tables,analysisConfig:req.body.analysisConfig??old.analysisConfig,updatedAt:new Date().toISOString()};
+    const record={...old,tables:req.body.tables??old.tables,sections:req.body.sections??old.sections,analysisConfig:req.body.analysisConfig??old.analysisConfig,updatedAt:new Date().toISOString()};
     await save(record);notify();res.json(record);
   }catch{res.sendStatus(404);}
 });
@@ -72,7 +72,7 @@ app.delete('/api/documents/:id', async (req, res) => {
 });
 app.get('/vendor/chart.js', (_req, res) => res.sendFile(path.join(root, 'node_modules/chart.js/dist/chart.umd.js')));
 app.use('/ai-runtime',express.static(path.join(root,'dist/ai-runtime')));
-app.get(['/ai-worker.js','/table-worker.js'],(req,res)=>res.sendFile(path.join(root,'dist',path.basename(req.path))));
+app.get(['/ai-worker.js','/table-worker.js','/export.js'],(req,res)=>res.sendFile(path.join(root,'dist',path.basename(req.path))));
 app.use(express.static(path.join(root, 'public')));
 app.use((err, _req, res, _next) => res.status(400).json({ error: err.message }));
 const port = Number(process.env.PORT || 4173);

@@ -1,12 +1,12 @@
 # Universal workspace
 
-Finchboard opens a general data workspace by default. Choose a dataset, import files or drop them onto the page. The Shark Tank archive remains available in the dataset selector.
+Finchboard opens an empty data workspace for new visitors. Import files or drop them onto the page. The optional Shark Tank archive loads only when opened from the navigation.
 
 ## Analysis and editing
 
 The importer detects numeric, time, category, identifier and text columns. Column settings let researchers correct roles and choose sum, mean, minimum, maximum or count. Measures, groups, periods and filters drive the cards, charts, notes and record table together. Rates default to unweighted means. Explicit paired ratios use sums of matching numerator and denominator rows. Review cohort definitions before interpreting a retention ratio.
 
-Uploaded tables can be edited, added to or deleted from the workspace. Changes are saved in IndexedDB and reflected in the dashboard. Export CSV to keep a separate copy. Editing does not change the original file. Watched files and bundled examples require an editable copy.
+Uploaded tables can be edited, added to or deleted from the workspace. Changes are saved in IndexedDB and reflected in the dashboard. Export CSV to keep a separate copy. Editing does not change the original file. Watched files require an editable copy.
 
 CSV and XLSX imports run in a worker. CSV is read in chunks and supports comma, semicolon and tab separators. The browser workspace currently limits each table to 5 million cells, 256 columns and 1,048,576 rows. Oversized tables are rejected with an explanation. Available memory and browser storage impose additional limits. XLSX is loaded into memory. Browser storage may be cleared by the browser or user.
 

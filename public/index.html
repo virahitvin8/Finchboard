@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f3fa">
-  <title>Finchboard Studio — Intelligence board</title>
+  <title>Finchboard | Data workspace</title>
   <link rel="icon" href="./brand-mark.svg">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./study.css">
@@ -12,9 +12,9 @@
 </head>
 <body>
 <aside class="rail">
-  <a class="identity" href="#overview">
+  <a class="identity" href="#universal">
     <img src="./brand-mark.svg" alt="" width="44" height="44">
-    <span><strong>Finchboard</strong><small>INTELLIGENCE STUDIO</small></span>
+    <span><strong>Finchboard</strong><small>DATA WORKSPACE</small></span>
   </a>
   <nav aria-label="Workspace navigation">
     <span class="nav-label">WORKSPACE</span>
@@ -22,23 +22,27 @@
     <a class="nav-link" href="#library"><span class="nav-icon">▤</span> File library</a>
     <a class="nav-link" href="#dealFloor"><span class="nav-icon">◫</span> Shark Tank archive</a>
     <a class="nav-link" href="#widgetArea"><span class="nav-icon">▦</span> Custom widgets</a>
-    <a class="nav-link" href="./components.html"><span class="nav-icon">▤</span> Component map</a>
   </nav>
 </aside>
 <div class="shell">
   <header class="topbar">
     <div class="crumb">Workspace <span>/</span> <strong>Data workspace</strong></div>
-    <div class="top-actions"><div class="live" id="live" role="status">Connecting</div><label class="upload" for="files" tabindex="0" role="button">＋ Add files</label>
+    <div class="top-actions"><div class="live" id="live" role="status">Connecting</div><button id="updateApp" class="secondary" hidden>Update available</button><button id="exportPdf" class="secondary" hidden>Download PDF</button><label class="upload" for="files" tabindex="0" role="button">＋ Add files</label>
       <input id="files" type="file" multiple accept=".xlsx,.csv,.docx,.pdf,.pptx" hidden></div>
   </header>
   <main>
-    <section id="universal" class="universal" hidden>
-      <div class="board-heading"><div><p class="eyebrow">DATA WORKSPACE</p><h1>Explore your data</h1><p class="subtitle">Import a file, inspect its structure and build a live view.</p></div><div class="heading-art"><img src="./market-garden.svg" alt="Finch market garden"></div></div>
-      <div class="board-toolbar workspace-toolbar"><label>Workspace dataset<select id="workspaceSource" aria-label="Workspace dataset"></select></label><label id="universalSheetLabel">Sheet<select id="universalSheet"></select></label><button id="copyDataset" class="secondary" hidden>Make editable copy</button></div>
+    <section id="universal" class="universal">
+      <div class="workspace-heading"><p class="eyebrow">WORKSPACE</p><h1>Data workspace</h1><p class="subtitle">Analyze, compare and edit your connected datasets.</p></div>
+      <div class="board-toolbar workspace-toolbar" hidden><label>Workspace dataset<select id="workspaceSource" aria-label="Workspace dataset"></select></label><label id="universalSheetLabel">Sheet<select id="universalSheet"></select></label><button id="copyDataset" class="secondary" hidden>Make editable copy</button></div>
+      <div class="empty-workspace" id="emptyWorkspace">
+        <div class="empty-icon" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none"><rect x="8" y="7" width="32" height="34" rx="6" stroke="currentColor" stroke-width="2.5"/><path d="M14 17h20M14 24h20M14 31h12" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg></div>
+        <h2>Start with your data</h2><p>Drop a file here or choose one from your device. Finchboard will detect columns and build an interactive view.</p>
+        <button id="emptyUpload">Choose files</button><small>CSV · XLSX · DOCX · PDF · PPTX</small>
+      </div>
       <div class="workspace-drop" id="workspaceDrop"><strong>Drop files to explore</strong><span>CSV, XLSX, DOCX, PDF or PPTX · processed on this device</span></div>
       <div id="universalBody"></div>
     </section>
-    <section id="overview" class="board">
+    <section id="overview" class="board" hidden>
       <div class="board-heading">
         <div><p class="eyebrow"><span class="spark">✦</span> ANALYSIS WORKSPACE</p><h1>Intelligence board</h1>
           <p class="subtitle">Explore performance, compare categories and follow the numbers.</p></div>
@@ -82,7 +86,7 @@
       <div class="section-head"><div><p class="eyebrow">WORKSPACE FILES</p><h2>File library</h2></div>
         <select id="document" aria-label="Select document"><option value="">Select a document</option></select></div>
       <div id="drop" class="drop">Drop XLSX, CSV, DOCX, PDF or PPTX files here <span>Available device storage applies</span></div>
-      <div class="library-actions"><button class="secondary" id="sample">Load sample file</button><button class="secondary" id="watchFolder" hidden>Watch folder</button></div>
+      <div class="library-actions"><button class="secondary" id="watchFolder" hidden>Watch folder</button></div>
       <div class="summary" id="summary" aria-label="Workspace statistics"></div>
       <div id="documentInfo" class="info">Add a document to inspect its contents.</div>
     </section>
@@ -93,7 +97,7 @@
       <div id="controls" class="controls" hidden><label>Data table<select id="table"></select></label><label>Measure<select id="measure"></select></label><label>Group by<select id="group"></select></label><label>Widget type<select id="type"><option value="bar">Bar chart</option><option value="line">Line chart</option><option value="metric">Metric</option><option value="table">Table</option></select></label><button id="confirm">Create widget</button><button class="secondary" id="cancel">Cancel</button></div>
       <div id="widgets" class="widgets"></div><div id="preview"></div>
     </section>
-    <footer id="privacyNote">Local workspace · Configure FINCHBOARD_FOLDER for automatic folder updates.</footer>
+    <footer><span id="privacyNote">Workspace data is stored on this device.</span> <span id="appVersion"></span></footer>
   </main>
 </div>
 <div id="toast" role="status"></div>
