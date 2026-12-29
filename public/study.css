@@ -1,0 +1,25 @@
+[hidden] { display: none !important; }
+#study { margin-top: 28px; }
+.study-title { margin-bottom: 16px; }
+.study-title p:last-child, .study-note { color: var(--muted); }
+.study-filters { display: flex; flex-wrap: wrap; gap: 14px; padding: 16px; border: 1px solid var(--line); background: #fff; border-radius: 16px; margin-bottom: 18px; }
+.study-filters label { display: grid; gap: 5px; font-size: 13px; font-weight: 700; }
+.study-summary .tile { background: linear-gradient(145deg, #fff, #f2f5ff); }
+.study-chart { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 20px; margin: 16px 0; }
+.study-chart h3 { margin: 0 0 15px; }
+.shark-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.shark-card { display: grid; justify-items: center; gap: 5px; text-align: center; padding: 12px 6px; border: 1px solid var(--line); border-radius: 13px; background: #f5f7ff; transition: transform .2s; }
+.shark-card:hover { transform: translateY(-3px); }
+.shark-card img { border-radius: 12px; }
+.category-row { display: grid; grid-template-columns: minmax(105px, 1fr) minmax(60px, 3fr) 38px; gap: 12px; align-items: center; margin: 9px 0; font-size: 14px; }
+.track { height: 12px; border-radius: 10px; background: #edf1fa; overflow: hidden; }
+.fill { height: 100%; background: linear-gradient(90deg, #385cdb, #9270e5); border-radius: 10px; animation: grow .45s ease-out; transform-origin: left; }
+@keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+button:disabled { opacity: .45; cursor: default; }
+a { color: var(--blue); }
+dialog { border: 1px solid var(--line); border-radius: 18px; padding: 24px; color: var(--ink); width: min(620px, 92vw); max-height: 85vh; }
+dialog::backdrop { background: #202e4870; }
+dialog dt { font-weight: 700; margin-top: 10px; }
+dialog dd { margin: 3px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { .fill { animation: none; } }

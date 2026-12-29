@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Finchboard</title><link rel="stylesheet" href="/style.css"></head>
+<link rel="stylesheet" href="/study.css"><body>
+<header><div class="brand"><span class="mark">F</span><div><strong>Finchboard</strong><small>Document workspace</small></div></div><div class="live" id="live">Connecting</div></header>
+<main>
+<section class="intro"><div><p class="eyebrow">WORKSPACE / OVERVIEW</p><h1>Your document dashboard</h1><p>Turn spreadsheets, reports and presentations into a workspace of live views.</p></div><label class="upload">Add files<input id="files" type="file" multiple accept=".xlsx,.csv,.docx,.pdf,.pptx" hidden></label></section>
+<div id="drop" class="drop">Drop XLSX, CSV, DOCX, PDF or PPTX files here <span>25 MB per file</span></div>
+<section class="summary" id="summary"></section>
+<div class="section-head"><div><p class="eyebrow">YOUR LIBRARY</p><h2>Documents</h2></div><select id="document"><option value="">Select a document</option></select></div>
+<div id="documentInfo" class="info">Add a document to inspect its contents.</div>
+<section id="study" hidden></section>
+<div class="section-head"><div><p class="eyebrow">INTERACTIVE VIEW</p><h2>Dashboard widgets</h2></div><button id="addWidget">Add widget</button></div>
+<div id="filters" class="controls" hidden><label>Data table<select id="filterTable"></select></label><label>Filter column<select id="filterColumn"></select></label><label>Filter value<select id="filterValue"></select></label><button class="secondary" id="clearFilter">Clear filter</button></div>
+<div id="controls" class="controls" hidden><label>Data table<select id="table"></select></label><label>Measure<select id="measure"></select></label><label>Group by<select id="group"></select></label><label>Widget type<select id="type"><option value="bar">Bar chart</option><option value="line">Line chart</option><option value="metric">Metric</option><option value="table">Table</option></select></label><button id="confirm">Create widget</button><button class="secondary" id="cancel">Cancel</button></div>
+<div id="widgets" class="widgets"></div><div id="preview"></div>
+<footer>Local workspace · Files stay on this computer. Configure FINCHBOARD_FOLDER for automatic folder updates.</footer>
+</main><div id="toast" role="status"></div>
+<script src="/vendor/chart.js"></script><script type="module" src="/app.js"></script>
+</body></html>
