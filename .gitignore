@@ -3,3 +3,4 @@ workspace/
 .env
 *.log
 coverage/
+dist/

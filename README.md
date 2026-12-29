@@ -1,5 +1,18 @@
 # Finchboard
 
+## Finchboard Studio
+
+The illustrated Studio is available in two modes. The online build runs entirely in the browser, with files indexed in that browser's IndexedDB. Each visitor has an independent workspace. No uploaded documents are sent to a server.
+
+~~~sh
+npm ci
+npm run build:web
+~~~
+
+The static output is in `dist/`. The GitHub Pages workflow builds, tests and publishes it from `main`. Enable GitHub Actions as the Pages source in repository settings. Folder watching in the browser requires File System Access API support and remains active while the tab is open. Use the local server below for continuous folder monitoring while the server runs.
+
+The illustrations are original generated artwork. Motion respects the operating system's reduced-motion preference. The sample data is fictional.
+
 A local document dashboard for turning spreadsheets and office documents into interactive views. The server runs on Windows, macOS and Linux with Node.js 22 or newer.
 
 ## Run

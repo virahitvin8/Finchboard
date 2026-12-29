@@ -6,16 +6,21 @@
   "license": "MIT",
   "scripts": {
     "start": "node server.mjs",
+    "build:web": "node scripts/build-web.mjs",
     "test": "node --test"
   },
   "dependencies": {
     "chart.js": "^4.4.0",
     "exceljs": "^4.4.0",
     "express": "^5.0.0",
+    "fast-xml-parser": "^5.0.0",
     "jszip": "^3.10.1",
     "mammoth": "^1.8.0",
     "multer": "^2.0.0",
     "pdf-parse": "^2.4.0",
-    "fast-xml-parser": "^5.0.0"
+    "pdfjs-dist": "5.4.296"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }

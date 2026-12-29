@@ -1,5 +1,18 @@
 # Architecture and dependency research
 
+## Studio visual and hosting research
+
+| Project | Decision |
+| --- | --- |
+| [Motion](https://github.com/motiondivision/motion) | Evaluated for animation. CSS keyframes keep the small decorative motions lightweight and support reduced motion. |
+| [Mozilla PDF.js](https://github.com/mozilla/pdf.js) | Used for browser-side PDF text extraction with a local worker. |
+| [browser-fs-access](https://github.com/GoogleChromeLabs/browser-fs-access) | Evaluated for file access. Native directory handles are used for optional live folder monitoring. Browser support varies. |
+| [idb](https://github.com/jakearchibald/idb) | Evaluated for persistence. Native IndexedDB transactions are sufficient for the current document store. |
+| [Astro](https://github.com/withastro/astro) | Evaluated for static delivery. The existing vanilla interface is bundled with esbuild and deployed to Pages. |
+| [Deploy Pages](https://github.com/actions/deploy-pages) | Publishes the tested static build via GitHub Actions. |
+
+Online documents remain in the visitor's browser. Folder access requires permission and stops when the tab closes. The local server provides an independent watcher for longer-running use. Hosting uptime depends on the hosting provider.
+
 ## Findings
 
 | Area | Selected project | Role and trade-off |

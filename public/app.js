@@ -1,4 +1,5 @@
 const $ = id => document.getElementById(id);
+const apiFetch = (...args) => window.FINCH_API ? window.FINCH_API.fetch(...args) : fetch(...args);
 let docs = [], selected = '', widgets = [], charts = [];
 try { widgets = JSON.parse(localStorage.getItem('finch-widgets') || '[]'); } catch {}
 let initialized = new Set();
@@ -26,7 +27,7 @@ function initializeWidgets() {
   save(); localStorage.setItem('finch-initialized',JSON.stringify([...initialized]));
 }
 async function refresh() {
-  const res = await fetch('/api/documents'); if (!res.ok) throw Error('Could not load library');
+  const res = await apiFetch('/api/documents'); if (!res.ok) throw Error('Could not load library');
   docs = (await res.json()).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
   initializeWidgets();
   if (!docs.some(d => d.id === selected)) selected = docs[0]?.id || '';
@@ -46,7 +47,7 @@ function render() {
     for (const w of d.warnings || []) $('documentInfo').append(el('p',w));
     if (d.source !== 'Watched folder') {
       const remove = el('button','Remove from library','secondary');
-      remove.onclick = async () => { if (!confirm('Remove this indexed document from the library?')) return; await fetch('/api/documents/'+d.id,{method:'DELETE'}); await refresh(); };
+      remove.onclick = async () => { if (!confirm('Remove this indexed document from the library?')) return; await apiFetch('/api/documents/'+d.id,{method:'DELETE'}); await refresh(); };
       $('documentInfo').append(remove);
     }
   }
@@ -104,9 +105,9 @@ function renderStudy(d) {
   if (investors.size) {
     const sharks=el('div',null,'study-chart'), grid=el('div',null,'shark-grid');
     sharks.append(el('h3','Investors listed on deals'));
-    for (const [name,n] of [...investors].sort((a,b)=>b[1]-a[1]).slice(0,8)) {
+    for (const [index,[name,n]] of [...investors].sort((a,b)=>b[1]-a[1]).slice(0,8).entries()) {
       const card=el('div',null,'shark-card'), img=el('img');
-      img.src='/shark.png';img.alt='';img.width=52;img.height=52;
+      img.src='./art/'+['shark','fox','panda','finch'][index%4]+'.png';img.alt='';img.width=52;img.height=52;
       card.append(img,el('strong',name),el('small',fmt(n)+' deals'));grid.append(card);
     }
     sharks.append(grid,el('small','Names follow the archive. These counts show listed deal participation, not all guest appearances.'));
@@ -267,7 +268,7 @@ async function upload(files) {
   for (const file of files) {
     const form = new FormData(); form.append('file',file);
     try {
-      const res = await fetch('/api/documents',{method:'POST',body:form}); const data = await res.json();
+      const res = await apiFetch('/api/documents',{method:'POST',body:form}); const data = await res.json();
       if (!res.ok) throw Error(data.error || 'Upload failed');
       selected = data.id;
     } catch (err) { toast(file.name + ' · ' + err.message); }
@@ -278,8 +279,34 @@ $('files').onchange = e => upload(e.target.files);
 for (const event of ['dragenter','dragover']) $('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.add('over');});
 for (const event of ['dragleave','drop']) $('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.remove('over');});
 $('drop').ondrop = e => upload(e.dataTransfer.files);
-const events = new EventSource('/api/events');
-events.onopen = () => $('live').textContent = 'Live connection';
-events.onerror = () => $('live').textContent = 'Reconnecting';
-events.addEventListener('update',()=>refresh().catch(e=>toast(e.message)));
+$('sample').onclick = async () => {
+  try {
+    const r = await fetch('./sample.csv'); if (!r.ok) throw Error('Sample unavailable');
+    await upload([new File([await r.blob()],'Finchboard sample.csv',{type:'text/csv'})]);
+  } catch (e) { toast(e.message); }
+};
+for (const link of document.querySelectorAll('.nav-link')) link.onclick = e => {
+  if (link.hash === '#study' && $('study').hidden) { e.preventDefault(); toast('Select a Shark Tank study file to open the deal floor.'); $('library').scrollIntoView(); return; }
+  document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('active',a===link));
+};
+if (window.FINCH_API) {
+  $('live').textContent = 'Private workspace';
+  $('privacyNote').textContent = 'Browser workspace · Documents are processed and stored on this device. Browser storage can be cleared by your browser.';
+  window.FINCH_API.events.addEventListener('update',()=>refresh().catch(e=>toast(e.message)));
+  if (window.FINCH_API.watchFolder) {
+    const button=$('watchFolder'); button.hidden=false;
+    button.onclick=async()=>{
+      try {
+        const active=await window.FINCH_API.watchFolder();
+        button.textContent=active ? 'Stop watching' : 'Watch folder';
+        toast(active ? 'Folder watching is active while this tab stays open.' : 'Folder watching stopped.');
+      } catch(e) { if(e.name!=='AbortError') toast(e.message); }
+    };
+  }
+} else {
+  const events = new EventSource('/api/events');
+  events.onopen = () => $('live').textContent = 'Live connection';
+  events.onerror = () => $('live').textContent = 'Reconnecting';
+  events.addEventListener('update',()=>refresh().catch(e=>toast(e.message)));
+}
 refresh().catch(e=>toast(e.message));
