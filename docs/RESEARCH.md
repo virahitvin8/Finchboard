@@ -2,6 +2,12 @@
 
 ## Studio visual and hosting research
 
+The companion studio uses [React Kawaii](https://github.com/elizabetdev/react-kawaii) under MIT. Its SVG components are rendered at build time in five characters and three moods. [Sharp](https://github.com/lovell/sharp) creates transparent PNG and flattened JPG exports. The market garden and shark badges are original SVG illustrations. Animation is provided by CSS and respects reduced-motion settings. The badges are symbolic illustrations and do not depict individual investors.
+
+The default board includes a factual subset of the existing [independent Shark Tank India archive](https://sharktankindia.com/). It contains 789 pitch records across five seasons. The archive is not an official or audited source. Pitch-time figures, on-show outcomes and listed investors are not proof of completed investments or current performance. The snapshot omits descriptive prose and preserves per-record source links. Investor aliases are expanded and obvious amount prefixes removed during export. Follow-up entries are entered by the researcher and stored on the current device.
+
+To regenerate the snapshot from the original workspace, run `node scripts/build-archive.mjs path/to/sharktank_s1_s5.json`. The committed snapshot is sufficient to build the site without the original workspace.
+
 | Project | Decision |
 | --- | --- |
 | [Motion](https://github.com/motiondivision/motion) | Evaluated for animation. CSS keyframes keep the small decorative motions lightweight and support reduced motion. |

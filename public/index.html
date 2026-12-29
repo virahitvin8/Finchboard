@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f4ed">
-  <title>Finchboard Studio — Document workspace</title>
-  <link rel="icon" href="./art/finch.png">
+  <meta name="theme-color" content="#f4f3fa">
+  <title>Finchboard Studio — Intelligence board</title>
+  <link rel="icon" href="./brand-mark.svg">
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./study.css">
   <link rel="stylesheet" href="./studio.css">
@@ -13,50 +13,87 @@
 <body>
 <aside class="rail">
   <a class="identity" href="#overview">
-    <img src="./art/finch.png" alt="" width="44" height="44">
-    <span><strong>Finchboard</strong><small>STUDIO</small></span>
+    <img src="./brand-mark.svg" alt="" width="44" height="44">
+    <span><strong>Finchboard</strong><small>INTELLIGENCE STUDIO</small></span>
   </a>
   <nav aria-label="Workspace navigation">
     <span class="nav-label">WORKSPACE</span>
-    <a class="nav-link active" href="#overview"><span class="nav-icon">◈</span> Overview</a>
-    <a class="nav-link" href="#library"><span class="nav-icon">▤</span> Document library</a>
-    <a class="nav-link" href="#study"><span class="nav-icon">◫</span> Deal floor</a>
-    <a class="nav-link" href="#widgetArea"><span class="nav-icon">▦</span> Visual widgets</a>
+    <a class="nav-link active" href="#overview"><span class="nav-icon">◈</span> Intelligence board</a>
+    <a class="nav-link" href="#library"><span class="nav-icon">▤</span> File library</a>
+    <a class="nav-link" href="#dealFloor"><span class="nav-icon">◫</span> Deal floor</a>
+    <a class="nav-link" href="#widgetArea"><span class="nav-icon">▦</span> Custom widgets</a>
   </nav>
-  <div class="rail-art"><img src="./art/panda.png" alt="" width="86" height="86"><span>Made for curious minds</span></div>
+  <section class="companion" aria-label="Companion studio">
+    <span class="companion-label">COMPANION STUDIO</span>
+    <div class="companion-stage"><span class="orbit orbit-one"></span><span class="orbit orbit-two"></span><img id="companionImage" src="./companions/cat-happy.svg" alt="Kumo the cat"></div>
+    <strong id="companionName">Kumo · Cat</strong>
+    <div class="companion-controls">
+      <select id="companionType" aria-label="Choose companion">
+        <option value="cat">Cat</option><option value="planet">Planet</option><option value="ghost">Ghost</option><option value="cyborg">Cyborg</option><option value="astronaut">Astronaut</option>
+      </select>
+      <button id="companionMood" class="mood-button" title="Change companion mood" aria-label="Change companion mood">✦</button>
+    </div>
+    <a id="companionDownload" class="companion-download" href="./companions/cat-happy.png" download>Save PNG ↓</a>
+  </section>
 </aside>
 <div class="shell">
-  <header class="topbar"><div class="crumb">Workspace <span>/</span> <strong>Overview</strong></div><div class="live" id="live" role="status">Connecting</div></header>
+  <header class="topbar">
+    <div class="crumb">Workspace <span>/</span> <strong>Intelligence board</strong></div>
+    <div class="top-actions"><div class="live" id="live" role="status">Connecting</div><label class="upload" for="files" tabindex="0" role="button">＋ Add files</label>
+      <input id="files" type="file" multiple accept=".xlsx,.csv,.docx,.pdf,.pptx" hidden></div>
+  </header>
   <main>
-    <section id="overview" class="hero">
-      <div class="hero-copy">
-        <p class="eyebrow"><span class="spark">✦</span> DOCUMENT WORKSPACE</p>
-        <h1>See your files<br><em>in a new light.</em></h1>
-        <p>Bring spreadsheets, reports and slides together. Explore the numbers with interactive views that move with your data.</p>
-        <div class="hero-actions">
-          <label class="upload" for="files">＋ Add documents</label>
-          <input id="files" type="file" multiple accept=".xlsx,.csv,.docx,.pdf,.pptx" hidden>
-          <button class="secondary" id="sample">Explore sample</button>
-          <button class="secondary" id="watchFolder" hidden>Watch folder</button>
-        </div>
-        <small class="hero-meta">XLSX · CSV · DOCX · PDF · PPTX</small>
+    <section id="overview" class="board">
+      <div class="board-heading">
+        <div><p class="eyebrow"><span class="spark">✦</span> ANALYSIS WORKSPACE</p><h1>Intelligence board</h1>
+          <p class="subtitle">Explore performance, compare categories and follow the numbers.</p></div>
+        <div class="heading-art"><img src="./market-garden.svg" alt="Illustrated finch overlooking a mountain market garden" onerror="this.onerror=null;this.src='./market-garden.png'"></div>
       </div>
-      <div class="hero-art" aria-hidden="true">
-        <div class="art-halo"></div>
-        <img class="art-fox" src="./art/fox.png" alt="">
-        <img class="art-finch" src="./art/finch.png" alt="">
-        <img class="art-shark" src="./art/shark.png" alt="">
+      <div class="board-toolbar">
+        <label>Data source<select id="boardSource" aria-label="Board data source"></select></label>
+        <label id="boardSheetLabel" hidden>Table<select id="boardSheet" aria-label="Board table"></select></label>
+        <label>Season / period<select id="boardPeriod" aria-label="Board period"></select></label>
+        <label>Category<select id="boardCategory" aria-label="Board category"></select></label>
+        <button id="boardReset" class="secondary">Reset filters</button>
       </div>
+      <div id="boardNotice" class="board-notice"></div>
+      <div id="boardKpis" class="board-kpis"></div>
+      <div class="board-charts">
+        <article class="panel category-panel">
+          <div class="panel-heading"><div><p class="eyebrow">BREAKDOWN</p><h2>Category performance</h2></div></div>
+          <p class="panel-sub">Select a category to drill into its records.</p>
+          <div id="categoryBars"></div>
+        </article>
+        <article class="panel trend-panel">
+          <div class="panel-heading"><div><p class="eyebrow">OVER TIME</p><h2>Performance trend</h2></div>
+            <select id="boardMeasure" aria-label="Chart measure"></select></div>
+          <p class="panel-sub" id="trendCaption"></p>
+          <div class="trend-canvas"><canvas id="boardTrend" role="img" aria-label="Performance trend by period"></canvas></div>
+        </article>
+      </div>
+      <article class="panel investor-panel" id="investorPanel" hidden>
+        <div class="panel-heading"><div><p class="eyebrow">DEAL PARTICIPATION</p><h2>Shark matrix</h2></div><button id="clearInvestor" class="secondary">Clear selection</button></div>
+        <p class="panel-sub">Illustrated badges show investors listed on deals. Select one to filter the board.</p>
+        <div id="investorStrip" class="investor-strip"></div>
+      </article>
+      <article class="panel records-panel" id="dealFloor">
+        <div class="panel-heading"><div><p class="eyebrow">RECORD EXPLORER</p><h2>Record comparisons</h2></div>
+          <input id="boardSearch" type="search" placeholder="Search records" aria-label="Search records"></div>
+        <div class="table-wrap"><table id="boardTable"></table></div>
+        <div class="pager" id="boardPager"></div>
+      </article>
     </section>
-    <div id="drop" class="drop">Drop documents here <span>or use Add documents · 25 MB per file</span></div>
-    <section class="summary" id="summary" aria-label="Workspace statistics"></section>
-    <section id="library">
-      <div class="section-head"><div><p class="eyebrow">YOUR LIBRARY</p><h2>Documents</h2></div><select id="document" aria-label="Select document"><option value="">Select a document</option></select></div>
+    <section id="library" class="lower-section">
+      <div class="section-head"><div><p class="eyebrow">WORKSPACE FILES</p><h2>File library</h2></div>
+        <select id="document" aria-label="Select document"><option value="">Select a document</option></select></div>
+      <div id="drop" class="drop">Drop XLSX, CSV, DOCX, PDF or PPTX files here <span>25 MB per file</span></div>
+      <div class="library-actions"><button class="secondary" id="sample">Load sample file</button><button class="secondary" id="watchFolder" hidden>Watch folder</button></div>
+      <div class="summary" id="summary" aria-label="Workspace statistics"></div>
       <div id="documentInfo" class="info">Add a document to inspect its contents.</div>
     </section>
     <section id="study" hidden></section>
-    <section id="widgetArea">
-      <div class="section-head"><div><p class="eyebrow">INTERACTIVE VIEW</p><h2>Visual widgets</h2></div><button id="addWidget">Add widget</button></div>
+    <section id="widgetArea" class="lower-section">
+      <div class="section-head"><div><p class="eyebrow">CUSTOM VIEWS</p><h2>Visual widgets</h2></div><button id="addWidget">Add widget</button></div>
       <div id="filters" class="controls" hidden><label>Data table<select id="filterTable"></select></label><label>Filter column<select id="filterColumn"></select></label><label>Filter value<select id="filterValue"></select></label><button class="secondary" id="clearFilter">Clear filter</button></div>
       <div id="controls" class="controls" hidden><label>Data table<select id="table"></select></label><label>Measure<select id="measure"></select></label><label>Group by<select id="group"></select></label><label>Widget type<select id="type"><option value="bar">Bar chart</option><option value="line">Line chart</option><option value="metric">Metric</option><option value="table">Table</option></select></label><button id="confirm">Create widget</button><button class="secondary" id="cancel">Cancel</button></div>
       <div id="widgets" class="widgets"></div><div id="preview"></div>

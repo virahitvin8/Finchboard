@@ -11,7 +11,9 @@ npm run build:web
 
 The static output is in `dist/`. The GitHub Pages workflow builds, tests and publishes it from `main`. Enable GitHub Actions as the Pages source in repository settings. Folder watching in the browser requires File System Access API support and remains active while the tab is open. Use the local server below for continuous folder monitoring while the server runs.
 
-The illustrations are original generated artwork. Motion respects the operating system's reduced-motion preference. The sample data is fictional.
+The default board opens the bundled Shark Tank India Seasons 1–5 archive snapshot, with 789 reported pitches. Season, category and investor selections update the board. Record details link to the archive and include a local, dated follow-up tracker. The independent archive is unaudited and may contain errors. Current valuations and profits are not inferred from pitch figures. The separate illustrative demo is fictional.
+
+The market garden and shark badges are original illustrations. Companion characters use [React Kawaii](https://github.com/elizabetdev/react-kawaii) under MIT. SVGs animate in the interface and can be saved as PNG. PNG and JPG versions are included in `public/companions/`. Motion respects reduced-motion preferences. The symbolic shark badges do not represent photographic likenesses.
 
 A local document dashboard for turning spreadsheets and office documents into interactive views. The server runs on Windows, macOS and Linux with Node.js 22 or newer.
 

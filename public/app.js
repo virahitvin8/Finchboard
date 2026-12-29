@@ -1,3 +1,4 @@
+import {archiveDocument,demoDocument,renderBoard} from './board.mjs';
 const $ = id => document.getElementById(id);
 const apiFetch = (...args) => window.FINCH_API ? window.FINCH_API.fetch(...args) : fetch(...args);
 let docs = [], selected = '', widgets = [], charts = [];
@@ -14,7 +15,7 @@ function save() { localStorage.setItem('finch-widgets', JSON.stringify(widgets))
 function initializeWidgets() {
   for (const d of docs) {
     if (initialized.has(d.id)) continue;
-    if (studyTable(d)) { initialized.add(d.id); continue; }
+    if (studyTable(d) || ['Illustrative demo','Archive snapshot'].includes(d.source)) { initialized.add(d.id); continue; }
     for (const [i,t] of (d.tables || []).entries()) {
       const m = t.metrics.find(x=>/revenue|sales|amount|profit|income/i.test(x.label)) ||
         t.metrics.find(x=>!/^(season|episode|.*year|id)$/i.test(x.label)) || t.metrics[0]; if (!m) continue;
@@ -28,13 +29,14 @@ function initializeWidgets() {
 }
 async function refresh() {
   const res = await apiFetch('/api/documents'); if (!res.ok) throw Error('Could not load library');
-  docs = (await res.json()).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt));
+  docs = [await archiveDocument(),demoDocument(),...(await res.json()).sort((a,b) => b.updatedAt.localeCompare(a.updatedAt))].filter(Boolean);
   initializeWidgets();
-  if (!docs.some(d => d.id === selected)) selected = docs[0]?.id || '';
+  if (!docs.some(d => d.id === selected)) selected = docs[0].id;
   render();
 }
 function current() { return docs.find(d => d.id === selected); }
 function render() {
+  renderBoard(docs,selected,id=>{selected=id;render();});
   $('summary').replaceChildren();
   const tables = docs.flatMap(d => d.tables || []);
   const stats = [['Documents',docs.length],['Data tables',tables.length],['Data rows',tables.reduce((a,t) => a+t.rows.length,0)],['Text sections',docs.reduce((a,d) => a+(d.sections?.length || 0),0)]];
@@ -43,9 +45,9 @@ function render() {
   const d = current(); $('documentInfo').replaceChildren();
   if (!d) $('documentInfo').append(el('span','Add a document to inspect its contents.'));
   else {
-    $('documentInfo').append(el('strong',d.name),el('p',`Updated ${new Date(d.updatedAt).toLocaleString()} · ${d.source || 'Uploaded'}`));
+    $('documentInfo').append(el('strong',d.name),el('p',d.source==='Illustrative demo'?'Fictional example dataset':d.source==='Archive snapshot'?'Independent archive snapshot · Pitch-time figures':'Updated '+new Date(d.updatedAt).toLocaleString()+' · '+(d.source || 'Uploaded')));
     for (const w of d.warnings || []) $('documentInfo').append(el('p',w));
-    if (d.source !== 'Watched folder') {
+    if (!['Watched folder','Illustrative demo','Archive snapshot'].includes(d.source)) {
       const remove = el('button','Remove from library','secondary');
       remove.onclick = async () => { if (!confirm('Remove this indexed document from the library?')) return; await apiFetch('/api/documents/'+d.id,{method:'DELETE'}); await refresh(); };
       $('documentInfo').append(remove);
@@ -57,6 +59,7 @@ function render() {
   $('preview').hidden = isStudy;
 }
 function studyTable(d) {
+  if(d?.source==='Archive snapshot') return null;
   const t = d?.tables?.[0];
   return t && ['season','name','industry','dealStatus'].every(h=>t.headers.includes(h)) ? t : null;
 }
@@ -192,10 +195,11 @@ function showTable(t, parent) {
 }
 function renderPreview(d) {
   const p = $('preview'); p.replaceChildren(); if (!d) return;
-  for (const t of d.tables || []) { const card = el('section',null,'preview-card'); card.append(el('h3',t.name)); showTable(t,card); p.append(card); }
-  for (const s of d.sections || []) { const card = el('section',null,'preview-card'); card.append(el('h3',s.title),el('pre',s.text || 'No text extracted.')); p.append(card); }
-  // Keep document previews below the interactive widgets.
-  p.id = 'preview';
+  for (const t of d.tables || []) {
+    const card = el('details',null,'preview-card'); card.append(el('summary',`${t.name} · ${t.rows.length} rows`));
+    card.addEventListener('toggle',()=>{if(card.open && card.children.length===1) showTable(t,card);}); p.append(card);
+  }
+  for (const s of d.sections || []) { const card = el('details',null,'preview-card'); card.append(el('summary',s.title),el('pre',s.text || 'No text extracted.')); p.append(card); }
 }
 function renderWidgets() {
   charts.forEach(c => c.destroy()); charts = []; $('widgets').replaceChildren();
@@ -276,6 +280,7 @@ async function upload(files) {
   await refresh();
 }
 $('files').onchange = e => upload(e.target.files);
+document.querySelector('label[for="files"]').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('files').click();}};
 for (const event of ['dragenter','dragover']) $('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.add('over');});
 for (const event of ['dragleave','drop']) $('drop').addEventListener(event,e=>{e.preventDefault();$('drop').classList.remove('over');});
 $('drop').ondrop = e => upload(e.dataTransfer.files);
@@ -289,6 +294,22 @@ for (const link of document.querySelectorAll('.nav-link')) link.onclick = e => {
   if (link.hash === '#study' && $('study').hidden) { e.preventDefault(); toast('Select a Shark Tank study file to open the deal floor.'); $('library').scrollIntoView(); return; }
   document.querySelectorAll('.nav-link').forEach(a=>a.classList.toggle('active',a===link));
 };
+const companionNames={cat:'Kumo · Cat',planet:'Aster · Planet',ghost:'Puff · Ghost',cyborg:'Byte · Cyborg',astronaut:'Nova · Astronaut'};
+const moods=['happy','excited','blissful'];
+let companion={type:'cat',mood:0};
+try {const p=JSON.parse(localStorage.getItem('finch-companion')||'{}');if(p.type in companionNames)companion.type=p.type;if(Number.isInteger(p.mood)&&p.mood>=0&&p.mood<3)companion.mood=p.mood;}catch{}
+function updateCompanion(){
+  $('companionType').value=companion.type;
+  $('companionImage').src='./companions/'+companion.type+'-'+moods[companion.mood]+'.svg';
+  $('companionImage').alt=companionNames[companion.type]+' · '+moods[companion.mood];
+  $('companionDownload').href='./companions/'+companion.type+'-'+moods[companion.mood]+'.png';
+  $('companionName').textContent=companionNames[companion.type];
+  $('companionMood').title='Mood: '+moods[companion.mood]+'. Click to change.';
+  localStorage.setItem('finch-companion',JSON.stringify(companion));
+}
+$('companionType').onchange=()=>{companion.type=$('companionType').value;updateCompanion();};
+$('companionMood').onclick=()=>{companion.mood=(companion.mood+1)%moods.length;updateCompanion();};
+updateCompanion();
 if (window.FINCH_API) {
   $('live').textContent = 'Private workspace';
   $('privacyNote').textContent = 'Browser workspace · Documents are processed and stored on this device. Browser storage can be cleared by your browser.';

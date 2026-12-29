@@ -6,6 +6,7 @@
   "license": "MIT",
   "scripts": {
     "start": "node server.mjs",
+    "build:companions": "node scripts/build-companions.mjs",
     "build:web": "node scripts/build-web.mjs",
     "test": "node --test"
   },
@@ -18,9 +19,13 @@
     "mammoth": "^1.8.0",
     "multer": "^2.0.0",
     "pdf-parse": "^2.4.0",
-    "pdfjs-dist": "5.4.296"
+    "pdfjs-dist": "5.4.296",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-kawaii": "^1.6.0"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "sharp": "^0.35.6"
   }
 }
